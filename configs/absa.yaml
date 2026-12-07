@@ -11,5 +11,6 @@ training:
   batch_size: 16
   epochs: 3
 mlflow:
+  tracking_uri: sqlite:///mlflow.db
   experiment: absa
   run_name: absa-v1

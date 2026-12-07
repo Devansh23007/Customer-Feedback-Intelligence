@@ -8,5 +8,6 @@ model:
 training:
   epochs: 20
 mlflow:
+  tracking_uri: sqlite:///mlflow.db
   experiment: ner
   run_name: ner-v1

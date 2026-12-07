@@ -13,5 +13,6 @@ model:
 training:
   validation_metric: f1_macro
 mlflow:
+  tracking_uri: sqlite:///mlflow.db
   experiment: sentiment-baseline
   run_name: tfidf-baseline-v1

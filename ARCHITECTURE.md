@@ -61,7 +61,8 @@ models/
   absa/
   ner/
   topics/
-mlruns/           # MLflow backend (local file store, or SQLite)
+mlflow.db         # SQLite MLflow backend (`sqlite:///mlflow.db`)
+mlartifacts/      # MLflow artifacts (persisted with the tracking database)
 ```
 
 ### 3.2 Canonical review schema
@@ -142,6 +143,7 @@ flowchart LR
 ```
 
 - One image for the API, one for the dashboard, one MLflow server (optional in demo mode)
+- MLflow uses `sqlite:///mlflow.db`; the named `mlflow-data` volume persists `mlflow.db` and `/mlflow/mlartifacts`
 - Models mounted as volumes (not baked in) so images stay small
 - CPU-only serving image; training runs outside Docker on GPU (Colab/Kaggle) and exports artifacts
 

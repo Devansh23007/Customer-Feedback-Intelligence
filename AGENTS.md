@@ -85,14 +85,22 @@ Full details are in `RULES.md`. The ones agents break most often:
 Targets are defined in Phase 0; confirm they exist in the `Makefile` before relying on them.
 
 ```bash
-make setup           # create env, install deps, install pre-commit
-make lint            # ruff + mypy
-make test            # pytest
-make data            # ingest, clean, split
-make train-baseline  # TF-IDF + LogReg
-make serve           # run FastAPI locally
-docker compose up    # full stack (API, dashboard, MLflow)
+make setup                 # create env, install deps, install pre-commit
+./tasks.ps1 setup          # Windows equivalent
+make lint
+./tasks.ps1 lint
+make test
+./tasks.ps1 test
+make data                  # Phase 1 stub until implemented
+./tasks.ps1 data
+make train-baseline        # Phase 1 stub until implemented
+./tasks.ps1 train-baseline
+make serve                 # Phase 3 stub until implemented
+./tasks.ps1 serve
+docker compose up          # full stack (API, dashboard, MLflow)
 ```
+
+The local MLflow tracking URI is `sqlite:///mlflow.db`; Compose persists its database and artifacts in a named volume.
 
 ---
 

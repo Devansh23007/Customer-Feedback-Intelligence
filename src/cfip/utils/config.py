@@ -7,8 +7,15 @@ from typing import Any, TypeVar
 
 import yaml
 from pydantic import BaseModel, ConfigDict
+from pydantic_settings import BaseSettings
 
 ModelT = TypeVar("ModelT", bound=BaseModel)
+
+
+class Settings(BaseSettings):
+    """Environment-backed application settings."""
+
+    mlflow_tracking_uri: str = "sqlite:///mlflow.db"
 
 
 class ConfigModel(BaseModel):

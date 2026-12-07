@@ -9,3 +9,5 @@ sources:
 paths:
   raw_dir: data/raw
   processed_dir: data/processed
+mlflow:
+  tracking_uri: sqlite:///mlflow.db

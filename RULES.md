@@ -34,6 +34,7 @@ Non-negotiable conventions for anyone (human or AI agent) working in this repo. 
 - Strip personal identifiers (usernames, handles, emails, phone numbers) before saving processed data
 - Do not commit data or model files; track with checksums/DVC and document how to regenerate
 - Record dataset licenses in README
+- MLflow uses the SQLite backend URI `sqlite:///mlflow.db`; persist its database and `mlartifacts/` directory and do not commit them
 
 ## 4. NLP and ML Rules
 
@@ -52,6 +53,8 @@ Non-negotiable conventions for anyone (human or AI agent) working in this repo. 
 ## 5. Experiment Tracking Rules
 
 Every training or evaluation run logs to MLflow:
+
+- Tracking URI: `sqlite:///mlflow.db` by default; `MLFLOW_TRACKING_URI` may override the application setting
 
 - Params: full config, seed, model name
 - Metrics: train/val curves and final test metrics (test only at the end)
@@ -89,7 +92,7 @@ Every training or evaluation run logs to MLflow:
 
 - Branches: `main` (stable), `feat/<name>`, `fix/<name>`, `exp/<name>`
 - Commit format (Conventional Commits): `feat:`, `fix:`, `docs:`, `test:`, `refactor:`, `chore:`
-- Never commit secrets, data, model weights, `mlruns/`, or notebook outputs
+- Never commit secrets, data, model weights, `mlflow.db`, `mlartifacts/`, `mlruns/`, or notebook outputs
 - Tag releases with semver (`v1.0.0`)
 
 ## 10. Documentation Rules

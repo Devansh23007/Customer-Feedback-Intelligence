@@ -16,5 +16,6 @@ training:
   fp16: true
   early_stopping_patience: 1
 mlflow:
+  tracking_uri: sqlite:///mlflow.db
   experiment: sentiment
   run_name: distilbert-v1

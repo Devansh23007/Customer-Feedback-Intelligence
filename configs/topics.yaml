@@ -6,5 +6,6 @@ model:
   min_topic_size: 15
   nr_topics: auto
 mlflow:
+  tracking_uri: sqlite:///mlflow.db
   experiment: topics
   run_name: negative-topics-v1

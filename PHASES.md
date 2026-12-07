@@ -16,10 +16,10 @@ Legend: `[ ]` todo, `[~]` in progress, `[x]` done.
 - [x] Makefile targets: `setup`, `lint`, `test`, `data`, `train-baseline`, `serve`
 - [x] GitHub Actions CI: lint + tests
 - [x] `.gitignore` for `data/`, `models/`, `mlruns/`
-- [ ] Start MLflow locally and log a dummy run
+- [x] Start MLflow locally and log a dummy run
 
 **Deliverables:** repo skeleton, CI green, README stub
-**Exit criteria:** `make setup && make test` passes on a fresh clone
+**Exit criteria:** [x] `make setup && make test` passes on a fresh clone (owner-verified: Windows, Python 3.11.9, 5 tests passed, Ruff and mypy clean)
 
 ---
 

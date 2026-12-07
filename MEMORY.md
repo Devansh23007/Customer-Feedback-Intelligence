@@ -17,10 +17,10 @@
 
 | Field | Value |
 |-------|-------|
-| Current phase | Phase 0: Setup (implementation complete; exit verification pending) |
-| Last completed task | Phase 0 project skeleton, package metadata, configs, tooling, and utility/test scaffolding |
-| Next task | Run Phase 0 setup and checks in a Python 3.11 environment with make and network access; then begin Phase 1 ingest |
-| Blockers | This workspace has Python 3.14.7 only, no make or pytest, and package index DNS is unavailable; requested make checks and MLflow run could not execute |
+| Current phase | Phase 0: Setup complete |
+| Last completed task | Phase 0 setup and documentation sync for the SQLite MLflow backend and Windows task runner |
+| Next task | Phase 1 ingest |
+| Blockers | None |
 | Last updated | 2026-12-07 |
 
 ## 3. Decisions Log
@@ -36,19 +36,22 @@ Format: `ID | Date | Decision | Why | Alternatives rejected`
 | D-005 | | Baseline (TF-IDF + LogReg) before any transformer | Justify complexity with evidence | Skip baseline |
 | D-006 | | Hand-annotate 200-300 reviews for NER gold set | No public gold for PRODUCT/BRAND/FEATURE | Report only on weak labels |
 | D-007 | 2026-12-07 | Use pip with a repository-local venv (`.venv`) and exact dependency pins in `pyproject.toml` | Matches Phase 0 setup and makes environments reproducible | Conda or unpinned installs |
+| D-008 | 2026-12-07 | Use the SQLite MLflow backend (`sqlite:///mlflow.db`) because the file store is disabled by default in the installed MLflow | Persistent local tracking database and artifacts | File store |
+| D-009 | 2026-12-07 | Set mypy `ignore_missing_imports` for optional heavy libraries | Allow base/dev installs without importing optional NLP stacks | Requiring every optional library for type checking |
+| D-010 | 2026-12-07 | Provide `tasks.ps1` alongside Makefile for Windows | Windows is the primary platform | Makefile-only commands |
 
 ## 4. Environment
 
 | Item | Value |
 |------|-------|
-| Python | 3.11 target (workspace interpreter: 3.14.7; 3.11 not installed) |
+| Python | 3.11.9 (`.python-version`: 3.11; `requires-python`: `==3.11.*`) |
 | Package manager | pip + repository-local venv (`.venv`) |
 | Local hardware | (CPU / GPU details) |
 | GPU for training | Colab / Kaggle (note sessions, limits) |
-| MLflow URI | `./mlruns` (local) |
-| Key libs | pandas 3.1.2, pyarrow 26.0.1, scikit-learn 1.9.1, PyYAML 6.0.4, pydantic 2.14.4, pydantic-settings 2.16.4, mlflow 3.18.0; NLP, serving, and dev pins are in `pyproject.toml` |
+| MLflow URI | `sqlite:///mlflow.db` |
+| Key libs | setuptools 80.9.0 (build); pandas 3.1.2, pyarrow 26.0.1, scikit-learn 1.9.1, PyYAML 6.0.4, pydantic 2.14.4, pydantic-settings 2.16.4, mlflow 3.18.0 |
 
-Pinned optional groups: transformers 5.26.0, torch 2.15.0, datasets 5.2.0, spaCy 3.8.18, BERTopic 0.17.4, sentence-transformers 6.3.0, seqeval 1.2.2; FastAPI 0.165.2, uvicorn 0.55.0, Streamlit 1.68.0, Plotly 7.2.0; pytest 9.2.0, pytest-cov 7.0.0, Ruff 0.17.6, mypy 2.4.1, pre-commit 4.7.0.
+Pinned optional groups from `pyproject.toml`: transformers 5.26.0, torch 2.15.0, datasets 5.2.0, spaCy 3.8.18, BERTopic 0.17.4, sentence-transformers 6.3.0, seqeval 1.2.2; FastAPI 0.165.2, uvicorn 0.55.0, Streamlit 1.68.0, Plotly 7.2.0; pytest 9.2.0, pytest-cov 7.0.0, Ruff 0.17.6, mypy 2.4.1, pre-commit 4.7.0. `types-PyYAML` is listed without a version pin.
 
 ## 5. Data Notes
 
@@ -102,7 +105,7 @@ Record **real numbers only**. Include run ID so every claim is traceable.
 
 Append as you go. Examples of the kind of entry to write:
 - `YYYY-MM-DD`: What failed, why, and the fix.
-- `2026-12-07`: The workspace initially had only Python 3.14.7, no GNU Make or pytest, and no DNS to PyPI. `make setup`, `make lint`, and `make test` could not run; keep Phase 0 verification pending until Python 3.11, Make, and package access are available.
+- `2026-12-07`: The project owner verified Windows with Python 3.11.9, five passing tests, and clean Ruff/mypy checks. In this Codex sandbox, Ruff and pytest commands are unavailable, while `mypy src` exits 1 without output; `tasks.ps1` parses, its Phase stubs exit 0, Python sources compile, and `pyproject.toml` parses.
 
 ## 8. Open Questions
 
