@@ -1,0 +1,31 @@
+.PHONY: setup lint test data train-baseline serve
+PYTHON ?= python
+
+ifeq ($(OS),Windows_NT)
+VENV_BIN = .venv/Scripts
+else
+VENV_BIN = .venv/bin
+endif
+
+setup:
+	$(PYTHON) -m venv .venv
+	$(VENV_BIN)/python -m pip install --upgrade pip
+	$(VENV_BIN)/python -m pip install -e ".[dev]"
+	$(VENV_BIN)/pre-commit install
+
+lint:
+	$(VENV_BIN)/ruff check .
+	$(VENV_BIN)/ruff format --check .
+	$(VENV_BIN)/mypy src/
+
+test:
+	$(VENV_BIN)/pytest
+
+data:
+	@echo Not implemented until Phase 1
+
+train-baseline:
+	@echo Not implemented until Phase 1
+
+serve:
+	@echo Not implemented until Phase 3

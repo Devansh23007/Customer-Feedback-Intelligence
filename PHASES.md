@@ -1,0 +1,145 @@
+# PHASES: Customer Feedback Intelligence Platform
+
+Four weeks, six phases. Each phase has a goal, tasks, deliverables, and **exit criteria**. Do not start the next phase until exit criteria are met (or the gap is logged in `MEMORY.md`).
+
+Legend: `[ ]` todo, `[~]` in progress, `[x]` done.
+
+---
+
+## Phase 0: Setup (Day 1)
+
+**Goal:** A clean, reproducible project skeleton.
+
+- [x] Create repo and structure from `ARCHITECTURE.md` Section 8
+- [x] `pyproject.toml` with pinned deps; virtualenv or conda
+- [x] Configure `ruff`, `mypy`, `pytest`, pre-commit
+- [x] Makefile targets: `setup`, `lint`, `test`, `data`, `train-baseline`, `serve`
+- [x] GitHub Actions CI: lint + tests
+- [x] `.gitignore` for `data/`, `models/`, `mlruns/`
+- [ ] Start MLflow locally and log a dummy run
+
+**Deliverables:** repo skeleton, CI green, README stub
+**Exit criteria:** `make setup && make test` passes on a fresh clone
+
+---
+
+## Phase 1: Data and Baseline (Days 2-6, Week 1)
+
+**Goal:** Trusted data and a baseline to beat.
+
+- [ ] `ingest.py`: download Amazon (2-3 categories), SemEval, Twitter; write canonical schema
+- [ ] `clean.py`: implement cleaning steps (DESIGN 1.3) with unit tests
+- [ ] `split.py`: group split by `product_id`; save manifest and hash
+- [ ] EDA notebook: class balance, length distribution, top n-grams per class, category skew, duplicates, rating vs. text-sentiment disagreement
+- [ ] Hand-verify ~300 test reviews as gold subset
+- [ ] TF-IDF + LogReg and LinearSVC baselines with tuned hyperparameters
+- [ ] Log baseline metrics to MLflow; save model
+- [ ] Preprocessing comparison (raw vs. lemmatized vs. stemmed) on the baseline
+
+**Deliverables:** processed parquet, EDA notebook, baseline model, baseline metrics table
+**Exit criteria:** split leakage test passes; baseline macro-F1 recorded with CI; EDA findings written to `MEMORY.md`
+
+---
+
+## Phase 2: Transformer Sentiment and ABSA (Days 7-13, Week 2)
+
+**Goal:** Beat the baseline with evidence; add aspect-level understanding.
+
+- [ ] Training script with config + MLflow logging, seed control
+- [ ] Fine-tune DistilBERT (small subsample first to validate pipeline, then full)
+- [ ] Fine-tune RoBERTa (GPU on Colab/Kaggle); export artifacts
+- [ ] Evaluation: macro-F1, per-class metrics, confusion matrix, ECE, bootstrap CIs
+- [ ] Error analysis on 100 misclassified examples; categorize failure types
+- [ ] ABSA stage 1: ATE token classifier on SemEval
+- [ ] ABSA stage 2: APC sentence-pair classifier on SemEval
+- [ ] Run ABSA on Amazon sample; aspect normalization (lemma + embedding clustering)
+- [ ] Model cards for sentiment and ABSA
+
+**Deliverables:** trained models, comparison table (baseline vs. DistilBERT vs. RoBERTa), error analysis doc, ABSA results
+**Exit criteria:** best transformer beats baseline by >= 5 macro-F1 pts (or the reason it does not is documented); ABSA metrics reported on SemEval test
+
+---
+
+## Phase 3: NER, Topics, and API (Days 14-20, Week 3)
+
+**Goal:** Complete the intelligence layer and expose it.
+
+**NER**
+- [ ] Build brand gazetteer from product metadata; feature lexicon from ABSA
+- [ ] `EntityRuler` patterns; weakly label sample
+- [ ] Annotate 200-300 reviews in Label Studio; export JSONL
+- [ ] Train spaCy NER; compare ruler-only vs. trained on gold test
+
+**Topics**
+- [ ] BERTopic on negative reviews; tune cluster size
+- [ ] Reduce and label topics; compute coherence
+- [ ] Save topic model and per-review topic assignments
+
+**API**
+- [ ] FastAPI app with lifespan model loading
+- [ ] `/analyze`, `/batch`, `/health`, `/models`
+- [ ] Pydantic schemas, error handling, request-ID logging
+- [ ] API tests (happy path, validation, batch limit)
+- [ ] Latency benchmark (p50/p95, CPU)
+
+**Deliverables:** NER model, topic model, running API, API tests
+**Exit criteria:** `/analyze` returns sentiment + aspects + entities; p95 latency < 500 ms or an optimization note (e.g., quantization) is logged
+
+---
+
+## Phase 4: Dashboard and Packaging (Days 21-25, Week 4)
+
+**Goal:** A usable, shippable product.
+
+- [ ] Precompute insights: sentiment trends, aspect aggregates, topic stats -> `data/insights/`
+- [ ] Streamlit pages: Overview, Aspects, Topics, Try it, Models
+- [ ] Wire "Try it" to the API
+- [ ] Dockerfiles for API and dashboard; `docker-compose.yml`
+- [ ] Integration test: compose up -> health -> sample request
+- [ ] Capture screenshots / short demo GIF
+
+**Deliverables:** working dashboard, containers
+**Exit criteria:** `docker compose up` brings up the full stack; all dashboard pages load without errors
+
+---
+
+## Phase 5: Polish, Docs, and Showcase (Days 26-28)
+
+**Goal:** Make it easy to evaluate and talk about.
+
+- [ ] README: problem, architecture diagram, quickstart, results table, screenshots, limitations
+- [ ] Results report (`docs/report.md`): methodology, comparisons, error analysis, lessons learned
+- [ ] Final model cards
+- [ ] Increase test coverage to >= 80% on `src/`
+- [ ] Clean notebooks (outputs stripped, reproducible)
+- [ ] Optional: Hugging Face Space demo
+- [ ] Fill real metrics into resume bullet
+- [ ] Tag release `v1.0.0`
+
+**Deliverables:** polished repo, report, release tag
+**Exit criteria:** a stranger can clone, run, and understand results in < 15 minutes
+
+---
+
+## Stretch Backlog (only after v1.0.0)
+
+- [ ] Distill RoBERTa into a smaller model; add latency/accuracy tradeoff chart
+- [ ] ONNX Runtime export and benchmark
+- [ ] Drift monitoring on incoming text
+- [ ] Active learning loop for NER annotation
+- [ ] Multilingual extension (Hindi/Gujarati via IndicBERT or XLM-R)
+
+---
+
+## Timeline Summary
+
+| Week | Phases | Key output |
+|------|--------|-----------|
+| 1 | 0, 1 | Clean data, baseline, EDA |
+| 2 | 2 | Transformer sentiment + ABSA |
+| 3 | 3 | NER, topics, API |
+| 4 | 4, 5 | Dashboard, Docker, docs, release |
+
+## Risk Buffer
+
+If behind schedule, cut in this order: (1) Twitter dataset, (2) RoBERTa (keep DistilBERT), (3) topic labeling polish, (4) Models dashboard page. **Never cut:** baseline, error analysis, API, README.

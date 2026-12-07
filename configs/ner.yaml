@@ -1,0 +1,12 @@
+seed: 42
+data:
+  train_path: data/annotations/ner_train.jsonl
+  test_path: data/annotations/ner_test.jsonl
+model:
+  language: en
+  entity_labels: [PRODUCT, BRAND, FEATURE]
+training:
+  epochs: 20
+mlflow:
+  experiment: ner
+  run_name: ner-v1

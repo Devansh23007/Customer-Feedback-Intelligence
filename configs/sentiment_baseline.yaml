@@ -1,0 +1,17 @@
+seed: 42
+data:
+  train_path: data/processed/train.parquet
+  val_path: data/processed/val.parquet
+  text_col: text
+  label_col: label
+model:
+  candidates: [logistic_regression, linear_svc]
+  preprocessing: raw
+  tfidf:
+    max_features: 50000
+    ngram_range: [1, 2]
+training:
+  validation_metric: f1_macro
+mlflow:
+  experiment: sentiment-baseline
+  run_name: tfidf-baseline-v1

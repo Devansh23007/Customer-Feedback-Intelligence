@@ -1,0 +1,19 @@
+services:
+  api:
+    image: cfip-api:placeholder
+    # TODO: Add the API build and command in Phase 3.
+    ports:
+      - "8000:8000"
+  dashboard:
+    image: cfip-dashboard:placeholder
+    # TODO: Add the dashboard build and command in Phase 4.
+    ports:
+      - "8501:8501"
+    depends_on:
+      - api
+  mlflow:
+    image: ghcr.io/mlflow/mlflow:v3.18.0
+    # TODO: Configure persistent tracking storage for deployment.
+    command: ["mlflow", "server", "--host", "0.0.0.0", "--port", "5000"]
+    ports:
+      - "5000:5000"

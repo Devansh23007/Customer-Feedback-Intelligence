@@ -1,0 +1,11 @@
+seed: 42
+sources:
+  amazon:
+    categories: []
+  semeval:
+    enabled: true
+  twitter:
+    enabled: true
+paths:
+  raw_dir: data/raw
+  processed_dir: data/processed

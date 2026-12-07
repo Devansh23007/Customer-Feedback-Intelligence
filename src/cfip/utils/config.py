@@ -1,0 +1,31 @@
+"""YAML configuration loading and validation."""
+
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Any, TypeVar
+
+import yaml
+from pydantic import BaseModel, ConfigDict
+
+ModelT = TypeVar("ModelT", bound=BaseModel)
+
+
+class ConfigModel(BaseModel):
+    """Base for validated project configuration models."""
+
+    model_config = ConfigDict(extra="forbid")
+
+
+def load_yaml(path: str | Path) -> dict[str, Any]:
+    """Load a YAML mapping from a caller-supplied path."""
+    with Path(path).open(encoding="utf-8") as stream:
+        value = yaml.safe_load(stream)
+    if not isinstance(value, dict):
+        raise ValueError("Configuration root must be a YAML mapping")
+    return value
+
+
+def load_config(path: str | Path, model: type[ModelT]) -> ModelT:
+    """Load YAML and validate it against the supplied Pydantic model."""
+    return model.model_validate(load_yaml(path))

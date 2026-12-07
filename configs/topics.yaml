@@ -1,0 +1,10 @@
+seed: 42
+data:
+  input_path: data/processed/negative_reviews.parquet
+  text_col: text
+model:
+  min_topic_size: 15
+  nr_topics: auto
+mlflow:
+  experiment: topics
+  run_name: negative-topics-v1

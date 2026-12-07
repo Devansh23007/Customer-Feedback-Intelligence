@@ -1,0 +1,78 @@
+[build-system]
+requires = ["setuptools==80.9.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "cfip"
+version = "0.1.0"
+description = "Customer Feedback Intelligence Platform"
+readme = "README.md"
+requires-python = "==3.11.*"
+dependencies = [
+  "pandas==3.1.2",
+  "pyarrow==26.0.1",
+  "scikit-learn==1.9.1",
+  "PyYAML==6.0.4",
+  "pydantic==2.14.4",
+  "pydantic-settings==2.16.4",
+  "mlflow==3.18.0",
+]
+
+[project.optional-dependencies]
+nlp = [
+  "transformers==5.26.0",
+  "torch==2.15.0",
+  "datasets==5.2.0",
+  "spacy==3.8.18",
+  "bertopic==0.17.4",
+  "sentence-transformers==6.3.0",
+  "seqeval==1.2.2",
+]
+serve = ["fastapi==0.165.2", "uvicorn==0.55.0", "streamlit==1.68.0", "plotly==7.2.0"]
+dev = [
+  "pytest==9.2.0",
+  "pytest-cov==7.0.0",
+  "ruff==0.17.6",
+  "mypy==2.4.1",
+  "pre-commit==4.7.0",
+  "types-PyYAML",
+]
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
+
+[tool.mypy]
+python_version = "3.11"
+files = ["src"]
+strict = true
+warn_unused_configs = true
+
+[[tool.mypy.overrides]]
+module = ["torch", "torch.*", "transformers.*", "spacy.*", "bertopic.*", "hdbscan.*", "seqeval.*", "sentence_transformers.*", "umap.*"]
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "--cov=cfip --cov-report=term-missing"
+
+[tool.coverage.run]
+source = ["cfip"]
+branch = true
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = true

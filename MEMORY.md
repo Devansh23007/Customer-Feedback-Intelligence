@@ -1,0 +1,136 @@
+# MEMORY: Customer Feedback Intelligence Platform
+
+> Living project memory. Read this **first** in every session (human or AI agent). Update it **last** before ending a session. Keep entries short, dated, and factual.
+
+---
+
+## 1. Project Snapshot
+
+- **Name:** Customer Feedback Intelligence Platform (`cfip`)
+- **One-liner:** NLP platform that turns reviews into sentiment, aspects, entities, and complaint topics, served via FastAPI and Streamlit.
+- **Primary purpose:** Portfolio project aligned to an NLP Engineer / Data Scientist job description
+- **Source docs:** `PRD.md`, `ARCHITECTURE.md`, `DESIGN.md`, `PHASES.md`, `RULES.md`
+- **Start date:** YYYY-MM-DD
+- **Target v1.0.0:** YYYY-MM-DD (start + ~4 weeks)
+
+## 2. Current Status
+
+| Field | Value |
+|-------|-------|
+| Current phase | Phase 0: Setup (implementation complete; exit verification pending) |
+| Last completed task | Phase 0 project skeleton, package metadata, configs, tooling, and utility/test scaffolding |
+| Next task | Run Phase 0 setup and checks in a Python 3.11 environment with make and network access; then begin Phase 1 ingest |
+| Blockers | This workspace has Python 3.14.7 only, no make or pytest, and package index DNS is unavailable; requested make checks and MLflow run could not execute |
+| Last updated | 2026-12-07 |
+
+## 3. Decisions Log
+
+Format: `ID | Date | Decision | Why | Alternatives rejected`
+
+| ID | Date | Decision | Why | Alternatives |
+|----|------|----------|-----|--------------|
+| D-001 | | Fine-tune pretrained models only | Time and compute limits | Training from scratch |
+| D-002 | | Group split by `product_id` | Prevent leakage and inflated metrics | Random row split |
+| D-003 | | Don't lowercase or lemmatize for transformer input | Tokenizers expect natural text | Apply uniformly |
+| D-004 | | Dashboard reads precomputed aggregates; "Try it" calls API | Fast UI, single inference path | Load models in dashboard |
+| D-005 | | Baseline (TF-IDF + LogReg) before any transformer | Justify complexity with evidence | Skip baseline |
+| D-006 | | Hand-annotate 200-300 reviews for NER gold set | No public gold for PRODUCT/BRAND/FEATURE | Report only on weak labels |
+| D-007 | 2026-12-07 | Use pip with a repository-local venv (`.venv`) and exact dependency pins in `pyproject.toml` | Matches Phase 0 setup and makes environments reproducible | Conda or unpinned installs |
+
+## 4. Environment
+
+| Item | Value |
+|------|-------|
+| Python | 3.11 target (workspace interpreter: 3.14.7; 3.11 not installed) |
+| Package manager | pip + repository-local venv (`.venv`) |
+| Local hardware | (CPU / GPU details) |
+| GPU for training | Colab / Kaggle (note sessions, limits) |
+| MLflow URI | `./mlruns` (local) |
+| Key libs | pandas 3.1.2, pyarrow 26.0.1, scikit-learn 1.9.1, PyYAML 6.0.4, pydantic 2.14.4, pydantic-settings 2.16.4, mlflow 3.18.0; NLP, serving, and dev pins are in `pyproject.toml` |
+
+Pinned optional groups: transformers 5.26.0, torch 2.15.0, datasets 5.2.0, spaCy 3.8.18, BERTopic 0.17.4, sentence-transformers 6.3.0, seqeval 1.2.2; FastAPI 0.165.2, uvicorn 0.55.0, Streamlit 1.68.0, Plotly 7.2.0; pytest 9.2.0, pytest-cov 7.0.0, Ruff 0.17.6, mypy 2.4.1, pre-commit 4.7.0.
+
+## 5. Data Notes
+
+| Dataset | Categories / splits | Size used | License | Notes |
+|---------|--------------------|-----------|---------|-------|
+| Amazon Reviews 2023 | (fill in) | | | |
+| SemEval-2014 Task 4 | Laptops, Restaurants | | | Official train/test |
+| Twitter Customer Support | | | | |
+
+- **Label mapping:** 1-2 neg, 3 neu, 4-5 pos
+- **Split hash:** (fill after Phase 1)
+- **Known data issues:** (append as discovered)
+
+## 6. Results Log
+
+Record **real numbers only**. Include run ID so every claim is traceable.
+
+### Sentiment
+
+| Date | Model | Config | Macro-F1 | Acc | 95% CI | MLflow run ID | Notes |
+|------|-------|--------|----------|-----|--------|---------------|-------|
+| | TF-IDF + LogReg | | | | | | baseline |
+| | DistilBERT | | | | | | |
+| | RoBERTa | | | | | | |
+
+### ABSA
+
+| Date | Task | Metric | Value | Run ID |
+|------|------|--------|-------|--------|
+| | ATE | F1 | | |
+| | APC | Acc / Macro-F1 | | |
+
+### NER (gold test)
+
+| Date | Model | PRODUCT F1 | BRAND F1 | FEATURE F1 | Overall F1 | Run ID |
+|------|-------|-----------|----------|-----------|-----------|--------|
+| | Ruler only | | | | | |
+| | Trained spaCy | | | | | |
+
+### Topics
+
+| Date | Config | #Topics | c_v | Notes |
+|------|--------|---------|-----|-------|
+
+### Serving
+
+| Date | Model | p50 ms | p95 ms | Memory MB | Hardware |
+|------|-------|--------|--------|-----------|----------|
+
+## 7. Lessons Learned and Gotchas
+
+Append as you go. Examples of the kind of entry to write:
+- `YYYY-MM-DD`: What failed, why, and the fix.
+- `2026-12-07`: The workspace initially had only Python 3.14.7, no GNU Make or pytest, and no DNS to PyPI. `make setup`, `make lint`, and `make test` could not run; keep Phase 0 verification pending until Python 3.11, Make, and package access are available.
+
+## 8. Open Questions
+
+- [ ] Which 2-3 Amazon categories to use?
+- [ ] Keep neutral class or collapse to binary for the headline metric?
+- [ ] Publish a Hugging Face Space demo?
+
+## 9. Glossary
+
+| Term | Meaning |
+|------|---------|
+| ABSA | Aspect-Based Sentiment Analysis |
+| ATE | Aspect Term Extraction |
+| APC | Aspect Polarity Classification |
+| BIO | Begin-Inside-Outside tagging scheme |
+| ECE | Expected Calibration Error |
+| c_v | Topic coherence measure |
+| Gold set | Human-verified labeled evaluation subset |
+| Weak labels | Automatically generated, noisy labels (e.g., from rules) |
+
+## 10. Session Handoff Template
+
+Copy to the top of this file's Section 2 at the end of each session:
+
+```
+Session date:
+Done:
+In progress (file/function):
+Next 3 steps:
+Gotchas for next session:
+```
