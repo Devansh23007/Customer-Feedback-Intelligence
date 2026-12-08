@@ -10,18 +10,19 @@ def test_baseline_pipeline_fits_and_predicts_on_tiny_data() -> None:
     """Fit the configured pipeline without reading real data or test rows."""
     frame = pd.DataFrame(
         [
-            ("a", "amazon", "train", "neg", "battery failed and screen cracked"),
-            ("b", "amazon", "train", "neg", "poor battery and broken screen"),
-            ("c", "amazon", "train", "pos", "excellent battery and bright screen"),
-            ("d", "amazon", "train", "pos", "great battery and clear screen"),
-            ("e", "amazon", "train", "neu", "battery and screen are average"),
-            ("f", "amazon", "train", "neu", "ordinary battery and screen"),
+            ("a", "amazon", "train", 1, "neg", "battery failed and screen cracked"),
+            ("b", "amazon", "train", 2, "neg", "poor battery and broken screen"),
+            ("c", "amazon", "train", 5, "pos", "excellent battery and bright screen"),
+            ("d", "amazon", "train", 4, "pos", "great battery and clear screen"),
+            ("e", "amazon", "train", 3, "neu", "battery and screen are average"),
+            ("f", "amazon", "train", 3, "neu", "ordinary battery and screen"),
         ],
-        columns=["review_id", "source", "split", "label", "text"],
+        columns=["review_id", "source", "split", "rating", "label", "text"],
     )
     config = {
         "seed": 3,
         "model": {
+            "class_weight": "balanced",
             "tfidf": {
                 "ngram_range": [1, 2],
                 "min_df": 1,
@@ -43,7 +44,13 @@ def test_baseline_rejects_rows_outside_eligible_set() -> None:
     """Reject non-Amazon, unlabeled, or wrong-split model rows."""
     frame = pd.DataFrame(
         [
-            {"source": "semeval", "split": "train", "label": None, "text": "sample"},
+            {
+                "source": "semeval",
+                "split": "train",
+                "rating": None,
+                "label": None,
+                "text": "sample",
+            },
         ]
     )
 

@@ -79,6 +79,8 @@ module = [
   "umap.*",
   "datasets.*",
   "langdetect.*",
+  "nltk",
+  "nltk.*",
   "emoji",
   "pandas",
   "pandas.*",

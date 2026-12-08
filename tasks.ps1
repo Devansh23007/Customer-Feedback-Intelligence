@@ -44,8 +44,8 @@ switch ($Target) {
         exit $LASTEXITCODE
     }
     'train-baseline' {
-        Write-Output 'Not implemented until Phase 1'
-        exit 0
+        & $VenvPython -m cfip.models.baseline --config configs/sentiment_baseline.yaml
+        exit $LASTEXITCODE
     }
     'serve' {
         Write-Output 'Not implemented until Phase 3'

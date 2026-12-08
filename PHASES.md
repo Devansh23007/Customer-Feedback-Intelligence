@@ -27,16 +27,18 @@ Legend: `[ ]` todo, `[~]` in progress, `[x]` done.
 
 **Goal:** Trusted data and a baseline to beat.
 
+- [x] Audit labels by source and split; use only Amazon rating-derived labels for sentiment training and headline metrics
 - [x] Implement source loaders in `ingest.py` and canonical schema validation; owner reports the full pipeline ran locally on real data, with local fallbacks documented
 - [x] `clean.py`: implement cleaning steps (DESIGN 1.3) with unit tests
 - [x] `split.py`: group split by `product_id`; save manifest and hash
-- [ ] EDA notebook: class balance, length distribution, top n-grams per class, category skew, duplicates, rating vs. text-sentiment disagreement
+- [x] EDA script/notebook: class balance, length distribution, top log-odds n-grams per class, category skew, duplicates, rating/text disagreement proxy
+- [x] Sample eligible Amazon TEST reviews into the balanced gold TODO CSV (100 per rating-derived class)
 - [ ] Hand-verify ~300 test reviews as gold subset
 - [ ] TF-IDF + LogReg and LinearSVC baselines with tuned hyperparameters
 - [ ] Log baseline metrics to MLflow; save model
 - [ ] Preprocessing comparison (raw vs. lemmatized vs. stemmed) on the baseline
 
-**Deliverables:** processed parquet, EDA notebook, baseline model, baseline metrics table
+**Deliverables:** processed parquet, EDA script and figures, baseline model, baseline metrics table
 **Exit criteria:** split leakage test passes; baseline macro-F1 recorded with CI; EDA findings written to `MEMORY.md`
 
 ---

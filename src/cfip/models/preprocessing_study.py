@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 import logging
 import re
 from functools import lru_cache
@@ -18,7 +19,7 @@ from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import FunctionTransformer
 
 from cfip.evaluation.metrics import classification_metrics
-from cfip.models.baseline import LABELS, eligible_rows
+from cfip.models.baseline import LABELS, _git_sha, _split_hash, eligible_rows
 from cfip.utils.config import load_yaml
 from cfip.utils.seed import set_seed
 
@@ -33,7 +34,9 @@ def stem_texts(texts: Any) -> list[str]:
     except ImportError as error:
         raise RuntimeError("NLTK is required for the stemmed preprocessing variant") from error
     stemmer = SnowballStemmer("english")
-    return [" ".join(stemmer.stem(token) for token in TOKEN_RE.findall(str(text))) for text in texts]
+    return [
+        " ".join(stemmer.stem(token) for token in TOKEN_RE.findall(str(text))) for text in texts
+    ]
 
 
 @lru_cache(maxsize=1)
@@ -49,7 +52,9 @@ def lemmatize_texts(texts: Any, *, model_name: str) -> list[str]:
     try:
         nlp = _load_spacy(model_name)
     except (OSError, ImportError) as error:
-        raise RuntimeError(f"spaCy model {model_name!r} is not installed; skipping lemma variant") from error
+        raise RuntimeError(
+            f"spaCy model {model_name!r} is not installed; skipping lemma variant"
+        ) from error
     return [" ".join(token.lemma_ for token in doc) for doc in nlp.pipe(map(str, texts))]
 
 
@@ -134,10 +139,9 @@ def run_study(config_path: str | Path) -> list[dict[str, Any]]:
     )
     if not best_params_path.exists():
         raise FileNotFoundError(
-            f"Run baseline tuning first; selected LogisticRegression C is recorded in {best_params_path}"
+            "Run baseline tuning first; selected LogisticRegression C is recorded in "
+            f"{best_params_path}"
         )
-    import json
-
     c_value = float(json.loads(best_params_path.read_text(encoding="utf-8"))["C"])
     mlflow.set_tracking_uri(config["mlflow"]["tracking_uri"])
     mlflow.set_experiment(f"{config['mlflow']['experiment']}-preprocessing")
@@ -146,7 +150,9 @@ def run_study(config_path: str | Path) -> list[dict[str, Any]]:
     try:
         _load_spacy(model_name)
     except (OSError, ImportError):
-        LOGGER.info("spaCy model %s is missing; skipping lemmatized variant without downloading", model_name)
+        LOGGER.info(
+            "spaCy model %s is missing; skipping lemmatized variant without downloading", model_name
+        )
     else:
         variants.append("lemmatized")
 
@@ -173,7 +179,8 @@ def run_study(config_path: str | Path) -> list[dict[str, Any]]:
             "ci_upper": metrics["macro_f1_ci_upper"],
         }
         results.append(result)
-        with mlflow.start_run(run_name=f"preprocessing-{variant}-sample{len(sample)}-C{c_value:g}"):
+        run_name = f"preprocessing-{variant}-sample{len(sample)}-C{c_value:g}"
+        with mlflow.start_run(run_name=run_name):
             mlflow.log_params(
                 {
                     "preprocessing": variant,
@@ -193,20 +200,30 @@ def run_study(config_path: str | Path) -> list[dict[str, Any]]:
             )
             mlflow.log_dict(config, "config.json")
             mlflow.log_dict(metrics["classification_report"], "classification_report.json")
-            mlflow.set_tags({"phase": "1B", "study": "preprocessing"})
+            mlflow.log_dict(
+                {"labels": LABELS, "matrix": metrics["confusion_matrix"].tolist()},
+                "confusion_matrix.json",
+            )
+            mlflow.set_tags(
+                {
+                    "git_sha": _git_sha(),
+                    "split_hash": _split_hash(config["data"]["split_hash_path"]),
+                    "phase": "1B",
+                    "study": "preprocessing",
+                }
+            )
     result_path = Path(config["preprocessing_study"]["results_path"])
     result_path.parent.mkdir(parents=True, exist_ok=True)
     result_path.write_text(
         "# Preprocessing comparison\n\n"
         f"Training uses a seeded stratified sample of {len(sample):,} rows; validation uses all "
         f"{len(validation):,} eligible rows. The same LogisticRegression C={c_value:g} is used "
-        "for each variant.\n\n"
-        + _markdown_table(results)
-        + "\n",
+        "for each variant.\n\n" + _markdown_table(results) + "\n",
         encoding="utf-8",
     )
     LOGGER.info(
-        "Compared variants on %s seeded stratified TRAIN rows and the full %s-row VAL set; wrote %s",
+        "Compared variants on %s seeded stratified TRAIN rows and the full %s-row VAL set; "
+        "wrote %s",
         len(sample),
         len(validation),
         result_path,

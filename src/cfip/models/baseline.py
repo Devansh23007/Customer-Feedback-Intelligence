@@ -5,11 +5,11 @@ from __future__ import annotations
 import argparse
 import json
 import logging
+import pickle
 import subprocess
 from pathlib import Path
 from typing import Any
 
-import joblib
 import mlflow
 import mlflow.sklearn
 import pandas as pd
@@ -19,6 +19,7 @@ from sklearn.metrics import f1_score
 from sklearn.pipeline import Pipeline
 from sklearn.svm import LinearSVC
 
+from cfip.data.ingest import map_rating_to_label
 from cfip.evaluation.metrics import classification_metrics
 from cfip.utils.config import load_yaml
 from cfip.utils.seed import set_seed
@@ -29,14 +30,18 @@ LABELS = ["neg", "neu", "pos"]
 
 def validate_eligible_rows(frame: pd.DataFrame, *, expected_split: str) -> pd.DataFrame:
     """Reject any row not in the Amazon rating-derived sentiment subset."""
-    required = {"source", "split", "label", "text"}
+    required = {"source", "split", "rating", "label", "text"}
     missing = required.difference(frame.columns)
     if missing:
         raise ValueError(f"Model data missing columns: {', '.join(sorted(missing))}")
     eligible = frame["source"].eq("amazon") & frame["split"].eq(expected_split)
     eligible &= frame["label"].isin(LABELS) & frame["text"].notna()
+    derived = frame["rating"].map(map_rating_to_label)
+    eligible &= frame["label"].eq(derived)
     if not eligible.all():
-        raise ValueError(f"{expected_split} frame contains rows outside eligible Amazon labeled rows")
+        raise ValueError(
+            f"{expected_split} frame contains rows outside eligible Amazon labeled rows"
+        )
     if frame.empty:
         raise ValueError(f"No eligible rows found for {expected_split}")
     return frame
@@ -44,12 +49,13 @@ def validate_eligible_rows(frame: pd.DataFrame, *, expected_split: str) -> pd.Da
 
 def eligible_rows(frame: pd.DataFrame, *, expected_split: str) -> pd.DataFrame:
     """Select only Amazon rating-labeled rows for the requested split."""
-    required = {"source", "split", "label", "text"}
+    required = {"source", "split", "rating", "label", "text"}
     missing = required.difference(frame.columns)
     if missing:
         raise ValueError(f"Model data missing columns: {', '.join(sorted(missing))}")
     mask = frame["source"].eq("amazon") & frame["split"].eq(expected_split)
     mask &= frame["label"].isin(LABELS) & frame["text"].notna()
+    mask &= frame["rating"].map(map_rating_to_label).eq(frame["label"])
     result = frame.loc[mask].copy().reset_index(drop=True)
     return validate_eligible_rows(result, expected_split=expected_split)
 
@@ -150,8 +156,8 @@ def _log_validation_run(
         )
 
 
-def run_baseline(config_path: str | Path, *, eval_test: bool = False) -> dict[str, Any]:
-    """Tune on train/validation and access test only when explicitly requested."""
+def run_baseline(config_path: str | Path) -> dict[str, Any]:
+    """Tune on train/validation and save the selected model without opening test data."""
     config = load_yaml(config_path)
     set_seed(int(config["seed"]))
     mlflow.set_tracking_uri(config["mlflow"]["tracking_uri"])
@@ -165,7 +171,9 @@ def run_baseline(config_path: str | Path, *, eval_test: bool = False) -> dict[st
             pipeline = build_pipeline(config, estimator_name=estimator_name, c_value=float(c_value))
             pipeline.fit(train["text"], train["label"])
             predictions = pipeline.predict(validation["text"])
-            score = float(f1_score(validation["label"], predictions, labels=LABELS, average="macro"))
+            score = float(
+                f1_score(validation["label"], predictions, labels=LABELS, average="macro")
+            )
             candidates.append((score, estimator_name, float(c_value), pipeline, predictions))
             _log_validation_run(
                 config=config,
@@ -180,8 +188,9 @@ def run_baseline(config_path: str | Path, *, eval_test: bool = False) -> dict[st
     )
     model_dir = Path(config["training"]["model_dir"])
     model_dir.mkdir(parents=True, exist_ok=True)
-    model_path = model_dir / f"{estimator_name}.joblib"
-    joblib.dump(best_pipeline, model_path)
+    model_path = model_dir / f"{estimator_name}.pkl"
+    with model_path.open("wb") as model_file:
+        pickle.dump(best_pipeline, model_file)
     val_metrics = classification_metrics(
         validation["label"],
         val_predictions,
@@ -221,44 +230,88 @@ def run_baseline(config_path: str | Path, *, eval_test: bool = False) -> dict[st
                 "phase": "1B",
             }
         )
-        if eval_test:
-            test = eligible_rows(
-                pd.read_parquet(config["data"]["test_path"]), expected_split="test"
-            )
-            test_predictions = best_pipeline.predict(test["text"])
-            test_metrics = classification_metrics(
-                test["label"],
-                test_predictions,
-                labels=LABELS,
-                resamples=int(config["training"]["bootstrap_resamples"]),
-                seed=int(config["seed"]),
-                confidence_level=float(config["training"]["confidence_level"]),
-            )
-            mlflow.log_metrics(
-                {
-                    "test_accuracy": test_metrics["accuracy"],
-                    "test_macro_f1": test_metrics["macro_f1"],
-                    "test_macro_f1_ci_lower": test_metrics["macro_f1_ci_lower"],
-                    "test_macro_f1_ci_upper": test_metrics["macro_f1_ci_upper"],
-                }
-            )
-            mlflow.log_dict(test_metrics["classification_report"], "classification_report_test.json")
-            mlflow.log_dict(
-                {"labels": LABELS, "matrix": test_metrics["confusion_matrix"].tolist()},
-                "confusion_matrix_test.json",
-            )
-            val_metrics["test"] = test_metrics
     return {"model": estimator_name, "C": c_value, "validation": val_metrics}
 
 
+def evaluate_saved_model_on_test(config_path: str | Path) -> dict[str, Any]:
+    """Evaluate the selected saved model once on eligible test rows and log the run."""
+    config = load_yaml(config_path)
+    model_dir = Path(config["training"]["model_dir"])
+    best_params_path = model_dir / "best_params.json"
+    if not best_params_path.exists():
+        raise FileNotFoundError("Run baseline tuning first; no selected model metadata exists")
+    best_params = json.loads(best_params_path.read_text(encoding="utf-8"))
+    model_path = model_dir / f"{best_params['model']}.pkl"
+    if not model_path.exists():
+        raise FileNotFoundError(f"Selected baseline model is missing: {model_path}")
+    with model_path.open("rb") as model_file:
+        model = pickle.load(model_file)
+    test = eligible_rows(pd.read_parquet(config["data"]["test_path"]), expected_split="test")
+    predictions = model.predict(test["text"])
+    metrics = classification_metrics(
+        test["label"],
+        predictions,
+        labels=LABELS,
+        resamples=int(config["training"]["bootstrap_resamples"]),
+        seed=int(config["seed"]),
+        confidence_level=float(config["training"]["confidence_level"]),
+    )
+    mlflow.set_tracking_uri(config["mlflow"]["tracking_uri"])
+    mlflow.set_experiment(config["mlflow"]["experiment"])
+    with mlflow.start_run(
+        run_name=f"sentiment-tfidf-{best_params['model']}-C{best_params['C']:g}-v1-test"
+    ):
+        mlflow.log_params(
+            {
+                "model": best_params["model"],
+                "C": best_params["C"],
+                "seed": int(config["seed"]),
+                "split": "test",
+            }
+        )
+        mlflow.log_metrics(
+            {
+                "test_accuracy": metrics["accuracy"],
+                "test_macro_f1": metrics["macro_f1"],
+                "test_macro_f1_ci_lower": metrics["macro_f1_ci_lower"],
+                "test_macro_f1_ci_upper": metrics["macro_f1_ci_upper"],
+            }
+        )
+        mlflow.log_dict(config, "config.json")
+        mlflow.log_dict(metrics["classification_report"], "classification_report_test.json")
+        mlflow.log_dict(
+            {"labels": LABELS, "matrix": metrics["confusion_matrix"].tolist()},
+            "confusion_matrix_test.json",
+        )
+        mlflow.log_artifact(str(model_path))
+        mlflow.set_tags(
+            {
+                "git_sha": _git_sha(),
+                "split_hash": _split_hash(config["data"]["split_hash_path"]),
+                "phase": "1B",
+            }
+        )
+    LOGGER.info(
+        "Final test metrics: accuracy=%.4f macro-F1=%.4f 95%% CI=[%.4f, %.4f]",
+        metrics["accuracy"],
+        metrics["macro_f1"],
+        metrics["macro_f1_ci_lower"],
+        metrics["macro_f1_ci_upper"],
+    )
+    return metrics
+
+
 def main() -> None:
-    """Run the baseline tuner; --eval-test explicitly enables final test access."""
+    """Tune without test access or, with --eval-test, evaluate the saved model."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--config", default="configs/sentiment_baseline.yaml")
     parser.add_argument("--eval-test", action="store_true")
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(message)s")
-    run_baseline(args.config, eval_test=args.eval_test)
+    if args.eval_test:
+        evaluate_saved_model_on_test(args.config)
+    else:
+        run_baseline(args.config)
 
 
 if __name__ == "__main__":

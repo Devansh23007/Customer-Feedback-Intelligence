@@ -115,7 +115,8 @@ def main() -> None:
         return
     LOGGER.info("Derived-label agreement: %.4f", metrics["agreement_rate"])
     LOGGER.info(
-        "Gold subset metrics (separate from rating-derived test metrics): macro-F1 %.4f; accuracy %.4f",
+        "Gold subset metrics (separate from rating-derived test metrics): "
+        "macro-F1 %.4f; accuracy %.4f",
         metrics["macro_f1"],
         metrics["accuracy"],
     )

@@ -10,6 +10,9 @@ output:
 analysis:
   near_duplicate_sample_size: 500
   near_duplicate_similarity_threshold: 0.95
+  near_duplicate_char_ngram_range: [4, 5]
+  emptyish_max_tokens: 3
+  high_rating_minimum: 4
   log_odds_min_document_frequency: 5
   log_odds_max_features: 40000
   log_odds_prior_strength: 1000

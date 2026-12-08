@@ -27,7 +27,7 @@ data:
 	$(VENV_BIN)/python -m cfip.data.split --config configs/data.yaml
 
 train-baseline:
-	@echo Not implemented until Phase 1
+	$(VENV_BIN)/python -m cfip.models.baseline --config configs/sentiment_baseline.yaml
 
 serve:
 	@echo Not implemented until Phase 3

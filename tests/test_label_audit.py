@@ -3,7 +3,7 @@
 import pandas as pd
 import pytest
 
-from scripts.label_audit import audit_frames, validate_rating_labels
+from cfip.data.label_audit import audit_frames, validate_rating_labels
 
 
 def test_audit_reports_null_share_and_label_distribution() -> None:
@@ -30,14 +30,10 @@ def test_audit_reports_null_share_and_label_distribution() -> None:
 
 def test_audit_rejects_non_amazon_labels_or_wrong_rating_mapping() -> None:
     """Stop audit when a source's labels violate the approved eligibility."""
-    wrong = pd.DataFrame(
-        {"source": ["amazon"], "rating": [1], "label": ["pos"]}
-    )
+    wrong = pd.DataFrame({"source": ["amazon"], "rating": [1], "label": ["pos"]})
     with pytest.raises(ValueError, match="do not match"):
         validate_rating_labels(wrong)
 
-    other = pd.DataFrame(
-        {"source": ["twitter"], "rating": [None], "label": ["neg"]}
-    )
+    other = pd.DataFrame({"source": ["twitter"], "rating": [None], "label": ["neg"]})
     with pytest.raises(ValueError, match="Non-Amazon"):
         validate_rating_labels(other)

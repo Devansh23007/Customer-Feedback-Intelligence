@@ -9,11 +9,7 @@ from cfip.evaluation.metrics import bootstrap_macro_f1_ci, classification_metric
 def test_metrics_match_known_confusion_matrix() -> None:
     """Compute expected macro-F1, accuracy, and class support."""
     y_true = ["neg"] * 10 + ["neu"] * 10 + ["pos"] * 10
-    y_pred = (
-        ["neg"] * 8 + ["neu"] * 2
-        + ["neg"] + ["neu"] * 7 + ["pos"] * 2
-        + ["neu"] + ["pos"] * 9
-    )
+    y_pred = ["neg"] * 8 + ["neu"] * 2 + ["neg"] + ["neu"] * 7 + ["pos"] * 2 + ["neu"] + ["pos"] * 9
 
     metrics = classification_metrics(
         y_true, y_pred, labels=["neg", "neu", "pos"], resamples=50, seed=7

@@ -47,18 +47,24 @@ def _informative_log_odds(
     return output
 
 
+def _table_text(frame: pd.DataFrame) -> str:
+    """Render a table without padded trailing spaces in the report."""
+    return "\n".join(line.rstrip() for line in frame.to_string().splitlines())
+
+
 def _near_duplicate_rate(
     frame: pd.DataFrame,
     *,
     sample_size: int,
     similarity_threshold: float,
+    char_ngram_range: tuple[int, int],
     seed: int,
 ) -> tuple[int, int, float]:
     """Estimate near-duplicate prevalence with char n-gram neighbors in a seeded sample."""
     sample = frame.loc[frame["text"].notna(), ["text"]].sample(
         n=min(sample_size, frame["text"].notna().sum()), random_state=seed
     )
-    vectorizer = TfidfVectorizer(analyzer="char", ngram_range=(4, 5), min_df=1)
+    vectorizer = TfidfVectorizer(analyzer="char", ngram_range=char_ngram_range, min_df=1)
     features = vectorizer.fit_transform(sample["text"].astype(str))
     neighbors = NearestNeighbors(n_neighbors=2, metric="cosine", algorithm="brute").fit(features)
     distances, _indices = neighbors.kneighbors(features)
@@ -94,8 +100,12 @@ def run_eda(config_path: str | Path = "configs/eda.yaml") -> dict[str, Any]:
 
     balance = labeled.groupby(["category", "split", "label"]).size().unstack(fill_value=0)
     shares = balance.div(balance.sum(axis=1), axis=0)
-    ax = shares.reindex(columns=LABELS, fill_value=0).plot(kind="bar", stacked=True, figsize=(14, 7))
-    ax.set(title="Amazon label balance by category and split", ylabel="Share", xlabel="Category, split")
+    ax = shares.reindex(columns=LABELS, fill_value=0).plot(
+        kind="bar", stacked=True, figsize=(14, 7)
+    )
+    ax.set(
+        title="Amazon label balance by category and split", ylabel="Share", xlabel="Category, split"
+    )
     ax.legend(title="Rating-derived label")
     plt.tight_layout()
     plt.savefig(figure_dir / "class_balance_category_split.png", dpi=160)
@@ -150,21 +160,26 @@ def run_eda(config_path: str | Path = "configs/eda.yaml") -> dict[str, Any]:
     ]
     all_terms = count_vectorizer.get_feature_names_out()
     negative_indices = [int(np.where(all_terms == term)[0][0]) for term in negative_terms]
-    high_rated = labeled["rating"].ge(4).to_numpy()
+    high_rating_minimum = int(analysis["high_rating_minimum"])
+    high_rated = labeled["rating"].ge(high_rating_minimum).to_numpy()
     keyword_disagreement = int((counts[high_rated][:, negative_indices].getnnz(axis=1) > 0).sum())
     high_rated_count = int(high_rated.sum())
     disagreement_share = keyword_disagreement / high_rated_count if high_rated_count else 0.0
 
-    text_norm = frame["text"].astype(str).str.lower().str.replace(r"\s+", " ", regex=True).str.strip()
+    text_norm = (
+        frame["text"].astype(str).str.lower().str.replace(r"\s+", " ", regex=True).str.strip()
+    )
     duplicate_share = float(text_norm.duplicated(keep=False).mean())
     near_count, near_sample, near_share = _near_duplicate_rate(
         frame,
         sample_size=int(analysis["near_duplicate_sample_size"]),
         similarity_threshold=float(analysis["near_duplicate_similarity_threshold"]),
+        char_ngram_range=tuple(int(value) for value in analysis["near_duplicate_char_ngram_range"]),
         seed=int(config["seed"]),
     )
     LOGGER.info("Completed near-duplicate estimate on %s rows", near_sample)
-    emptyish = int(frame["text"].astype(str).str.split().str.len().le(3).sum())
+    emptyish_max_tokens = int(analysis["emptyish_max_tokens"])
+    emptyish = int(frame["text"].astype(str).str.split().str.len().le(emptyish_max_tokens).sum())
     emptyish_share = emptyish / len(frame)
 
     amazon = frame.loc[frame["source"].eq("amazon")].copy()
@@ -183,9 +198,15 @@ def run_eda(config_path: str | Path = "configs/eda.yaml") -> dict[str, Any]:
     plt.savefig(figure_dir / "category_skew.png", dpi=160)
     plt.close()
 
-    class_table = balance.to_string()
+    class_table = _table_text(balance)
+    source_category_table = _table_text(source_category.rename("rows").to_frame())
+    character_summary = _table_text(labeled.groupby("label")["char_length"].describe().round(2))
+    token_summary = _table_text(labeled.groupby("label")["token_length"].describe().round(2))
+    rating_year_table = _table_text(rating_year)
     top_terms_table = "\n".join(
-        "| " + label + " | "
+        "| "
+        + label
+        + " | "
         + ", ".join(
             term for term, _score in ranked_terms[label][: int(analysis["top_terms_per_class"])]
         )
@@ -196,12 +217,13 @@ def run_eda(config_path: str | Path = "configs/eda.yaml") -> dict[str, Any]:
 
 ## Dataset scope
 
-- Cleaned records: {len(frame):,}; Amazon rating-labeled records used for sentiment EDA: {len(labeled):,}.
+- Cleaned records: {len(frame):,}.
+- Amazon rating-labeled records used for sentiment EDA: {len(labeled):,}.
 - Label eligibility follows the audit: only Amazon rating-derived labels are included.
 - Source/category counts:
 
 ```
-{source_category.rename("rows").to_string()}
+{source_category_table}
 ```
 
 ## Label balance by category and split
@@ -214,11 +236,11 @@ def run_eda(config_path: str | Path = "configs/eda.yaml") -> dict[str, Any]:
 
 - Character length by label:
 ```
-{labeled.groupby("label")["char_length"].describe().round(2).to_string()}
+{character_summary}
 ```
 - Token length by label:
 ```
-{labeled.groupby("label")["token_length"].describe().round(2).to_string()}
+{token_summary}
 ```
 
 ## Discriminative n-grams
@@ -231,23 +253,26 @@ Informative Dirichlet log-odds (z-score), not raw frequency:
 
 ## Label-noise proxy
 
-Among {high_rated_count:,} Amazon reviews rated 4 or 5, {keyword_disagreement:,}
+Among {high_rated_count:,} Amazon reviews rated {high_rating_minimum} or higher,
+{keyword_disagreement:,}
 ({disagreement_share:.2%}) contain at least one of the {len(negative_terms)} strongest
 negative-class log-odds terms. This is a keyword review-prioritization proxy, not a
 human-verified disagreement rate.
 
 ## Duplicates and short text
 
-- Exact normalized-text duplicates (case and whitespace normalized): {duplicate_share:.2%} of cleaned rows.
+- Exact normalized-text duplicates (case/whitespace normalized): {duplicate_share:.2%}.
 - Near-duplicate estimate: {near_count:,}/{near_sample:,} seeded sample rows have a nearest
-  character 4-5-gram TF-IDF neighbor at cosine similarity >= {analysis["near_duplicate_similarity_threshold"]};
+  character 4-5-gram TF-IDF neighbor at cosine similarity >=
+  {analysis["near_duplicate_similarity_threshold"]};
   estimated sample share {near_share:.2%}.
-- Empty-ish text (three or fewer whitespace tokens): {emptyish:,}/{len(frame):,} ({emptyish_share:.2%}).
+- Empty-ish text ({emptyish_max_tokens} or fewer tokens): {emptyish:,}/{len(frame):,}
+  ({emptyish_share:.2%}).
 
 ## Rating distribution over time
 
 ```
-{rating_year.to_string()}
+{rating_year_table}
 ```
 
 ## Figures
@@ -268,7 +293,9 @@ discriminative_log_odds.png, rating_distribution_over_time.png, and category_ske
         "class_balance": balance,
         "ranked_terms": ranked_terms,
     }
-    LOGGER.info("Wrote Phase 1B figures to %s and findings to %s", figure_dir, output["findings_path"])
+    LOGGER.info(
+        "Wrote Phase 1B figures to %s and findings to %s", figure_dir, output["findings_path"]
+    )
     return stats
 
 
