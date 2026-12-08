@@ -27,7 +27,7 @@ Legend: `[ ]` todo, `[~]` in progress, `[x]` done.
 
 **Goal:** Trusted data and a baseline to beat.
 
-- [x] Implement source loaders in `ingest.py` and canonical schema validation; Amazon automatic download is unverified, with local fallbacks documented
+- [x] Implement source loaders in `ingest.py` and canonical schema validation; owner reports the full pipeline ran locally on real data, with local fallbacks documented
 - [x] `clean.py`: implement cleaning steps (DESIGN 1.3) with unit tests
 - [x] `split.py`: group split by `product_id`; save manifest and hash
 - [ ] EDA notebook: class balance, length distribution, top n-grams per class, category skew, duplicates, rating vs. text-sentiment disagreement

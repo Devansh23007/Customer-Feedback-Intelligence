@@ -39,7 +39,7 @@ def test_clean_text_collapses_whitespace_and_repeated_punctuation() -> None:
 
 def test_short_text_skips_language_detection() -> None:
     """Short text is retained without importing or invoking a detector."""
-    assert is_english("Muy bien", threshold=0.8, seed=42, min_detection_characters=20)
+    assert is_english("Muy bien", threshold=0.8, seed=42, min_chars=20)
 
 
 def test_short_review_is_kept_when_it_meets_minimum_token_count() -> None:

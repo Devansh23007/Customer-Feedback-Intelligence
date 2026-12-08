@@ -8,13 +8,13 @@ import re
 import unicodedata
 from collections.abc import Callable
 from pathlib import Path
-from typing import Any, cast
+from typing import Any
 
 import pandas as pd
-
-from cfip.utils.config import load_yaml
 from langdetect import DetectorFactory, detect_langs
 from langdetect.lang_detect_exception import LangDetectException
+
+from cfip.utils.config import load_yaml
 
 LOGGER = logging.getLogger(__name__)
 _HTML_RE = re.compile(r"<!--.*?-->|<[^>]+>", flags=re.DOTALL)
@@ -59,7 +59,7 @@ def demojize_text(text: str) -> str:
         import emoji
     except ImportError:
         return _demojize_with_unicode_names(text)
-    return cast(str, emoji.demojize(text, language="en"))
+    return emoji.demojize(text, language="en")
 
 
 def _demojize_with_unicode_names(text: str) -> str:
