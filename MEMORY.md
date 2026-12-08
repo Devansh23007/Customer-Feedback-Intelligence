@@ -17,10 +17,10 @@
 
 | Field | Value |
 |-------|-------|
-| Current phase | Phase 0: Setup complete |
-| Last completed task | Phase 0 setup and documentation sync for the SQLite MLflow backend and Windows task runner |
-| Next task | Phase 1 ingest |
-| Blockers | None |
+| Current phase | Phase 1A: Data pipeline |
+| Last completed task | Implemented Phase 1A ingestion, cleaning, group splitting, and synthetic tests |
+| Next task | Run the configured source ingestion locally; keep Phase 1B (EDA and baselines) unstarted |
+| Blockers | SemEval and Twitter source files must be downloaded manually; Amazon Hugging Face loading is unverified and may require its documented local Parquet fallback |
 | Last updated | 2026-12-07 |
 
 ## 3. Decisions Log
@@ -39,6 +39,10 @@ Format: `ID | Date | Decision | Why | Alternatives rejected`
 | D-008 | 2026-12-07 | Use the SQLite MLflow backend (`sqlite:///mlflow.db`) because the file store is disabled by default in the installed MLflow | Persistent local tracking database and artifacts | File store |
 | D-009 | 2026-12-07 | Set mypy `ignore_missing_imports` for optional heavy libraries | Allow base/dev installs without importing optional NLP stacks | Requiring every optional library for type checking |
 | D-010 | 2026-12-07 | Provide `tasks.ps1` alongside Makefile for Windows | Windows is the primary platform | Makefile-only commands |
+| D-011 | 2026-12-07 | Use the configured Hugging Face loader for Amazon with a documented local Parquet fallback; load SemEval XML and Twitter CSV from documented raw paths without guessing URLs | Network, login, licensing, and `datasets` loader compatibility may vary | Hardcoded download URLs |
+| D-012 | 2026-12-07 | Preserve SemEval's official train/test membership and assign unlabeled Twitter rows to test; GroupShuffleSplit only rows marked unassigned | Matches the source evaluation design while keeping product-group splits for remaining reviews | Re-splitting official source test data |
+| D-013 | 2026-12-07 | Use a stable sentence ID as SemEval's grouping key and reply-parent conversation ID as Twitter's grouping key | These sources do not provide Amazon-style product IDs | Random row splitting |
+| D-014 | 2026-12-07 | Keep `datasets` in the NLP extra and add `langdetect` and `emoji` to that extra | These dependencies are limited to optional ingestion and cleaning workflows | Adding dependencies outside the approved list |
 
 ## 4. Environment
 
@@ -49,7 +53,7 @@ Format: `ID | Date | Decision | Why | Alternatives rejected`
 | Local hardware | (CPU / GPU details) |
 | GPU for training | Colab / Kaggle (note sessions, limits) |
 | MLflow URI | `sqlite:///mlflow.db` |
-| Key libs | setuptools 80.9.0 (build); pandas 3.1.2, pyarrow 26.0.1, scikit-learn 1.9.1, PyYAML 6.0.4, pydantic 2.14.4, pydantic-settings 2.16.4, mlflow 3.18.0 |
+| Key libs | setuptools 80.9.0 (build); pandas 3.1.2, pyarrow 26.0.1, scikit-learn 1.9.1, PyYAML 6.0.4, pydantic 2.14.4, pydantic-settings 2.16.4, mlflow 3.18.0; `datasets==5.2.0`, `langdetect==1.0.9`, and `emoji==2.16.0` (NLP extra) |
 
 Pinned optional groups from `pyproject.toml`: transformers 5.26.0, torch 2.15.0, datasets 5.2.0, spaCy 3.8.18, BERTopic 0.17.4, sentence-transformers 6.3.0, seqeval 1.2.2; FastAPI 0.165.2, uvicorn 0.55.0, Streamlit 1.68.0, Plotly 7.2.0; pytest 9.2.0, pytest-cov 7.0.0, Ruff 0.17.6, mypy 2.4.1, pre-commit 4.7.0. `types-PyYAML` is listed without a version pin.
 
@@ -57,13 +61,13 @@ Pinned optional groups from `pyproject.toml`: transformers 5.26.0, torch 2.15.0,
 
 | Dataset | Categories / splits | Size used | License | Notes |
 |---------|--------------------|-----------|---------|-------|
-| Amazon Reviews 2023 | (fill in) | | | |
-| SemEval-2014 Task 4 | Laptops, Restaurants | | | Official train/test |
-| Twitter Customer Support | | | | |
+| Amazon Reviews 2023 | Electronics, Home_and_Kitchen, Beauty_and_Personal_Care (configured) | Not fetched | Not verified | Hugging Face attempt and local Parquet fallback implemented; category caps are in `configs/data.yaml` |
+| SemEval-2014 Task 4 | Laptops, Restaurants | Not loaded | Not verified | Official XML filenames/paths documented; official split membership preserved |
+| Twitter Customer Support | Configured source | Not loaded | Not verified | `twcs.csv` local input documented; no rating labels, rows assigned to test |
 
 - **Label mapping:** 1-2 neg, 3 neu, 4-5 pos
-- **Split hash:** (fill after Phase 1)
-- **Known data issues:** (append as discovered)
+- **Split hash:** unfilled; real pipeline has not been run
+- **Known data issues:** SemEval sentence and Twitter conversation grouping keys are proxies, not actual product IDs; SemEval aspect annotations remain only in untouched XML; SemEval/Twitter labels are null in the canonical review table; actual source sizes, statistics, and license records remain unverified
 
 ## 6. Results Log
 
@@ -106,6 +110,8 @@ Record **real numbers only**. Include run ID so every claim is traceable.
 Append as you go. Examples of the kind of entry to write:
 - `YYYY-MM-DD`: What failed, why, and the fix.
 - `2026-12-07`: The project owner verified Windows with Python 3.11.9, five passing tests, and clean Ruff/mypy checks. In this Codex sandbox, Ruff and pytest commands are unavailable, while `mypy src` exits 1 without output; `tasks.ps1` parses, its Phase stubs exit 0, Python sources compile, and `pyproject.toml` parses.
+- `2026-12-07`: Phase 1A synthetic tests cover cleaning, label mapping, canonical schema validation, group leakage, ratios, determinism, and manifest hashing. No real dataset was fetched. The dataset loader fallback contracts are in `docs/data_ingestion.md`.
+- `2026-12-07`: Phase 1A verification in the repository Python 3.11.9 venv: Ruff check and format check passed; mypy passed with an unused-override note; pytest reported 31 passed and one upstream MLflow/SQLAlchemy deprecation warning. All three module `--help` commands, all six config YAML parses/SQLite URI checks, docker-compose YAML parsing, and PowerShell syntax parsing passed. Real dataset ingestion remains unverified.
 
 ## 8. Open Questions
 

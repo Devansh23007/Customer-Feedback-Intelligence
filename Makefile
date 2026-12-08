@@ -22,7 +22,9 @@ test:
 	$(VENV_BIN)/pytest
 
 data:
-	@echo Not implemented until Phase 1
+	$(VENV_BIN)/python -m cfip.data.ingest --config configs/data.yaml
+	$(VENV_BIN)/python -m cfip.data.clean --config configs/data.yaml
+	$(VENV_BIN)/python -m cfip.data.split --config configs/data.yaml
 
 train-baseline:
 	@echo Not implemented until Phase 1

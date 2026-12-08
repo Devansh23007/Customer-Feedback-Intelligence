@@ -1,13 +1,53 @@
 seed: 42
 sources:
   amazon:
-    categories: []
+    enabled: true
+    dataset_id: McAuley-Lab/Amazon-Reviews-2023
+    raw_subdir: amazon
+    categories:
+      - Electronics
+      - Home_and_Kitchen
+      - Beauty_and_Personal_Care
+    caps:
+      Electronics: 150000
+      Home_and_Kitchen: 150000
+      Beauty_and_Personal_Care: 150000
   semeval:
     enabled: true
+    raw_subdir: semeval2014
+    files:
+      - Restaurants_Train_v2.xml
+      - Restaurants_Test_Gold.xml
+      - Laptop_Train_v2.xml
+      - Laptops_Test_Gold.xml
   twitter:
     enabled: true
+    category: customer_support
+    raw_subdir: twitter_customer_support
+    file: twcs.csv
+    cap: 50000
 paths:
   raw_dir: data/raw
+  interim_dir: data/interim
   processed_dir: data/processed
+  ingested_file: data/interim/reviews.parquet
+  cleaned_file: data/interim/reviews_cleaned.parquet
+  train_file: data/processed/train.parquet
+  val_file: data/processed/val.parquet
+  test_file: data/processed/test.parquet
+  split_manifest_file: data/processed/split_manifest.parquet
+  split_hash_file: data/processed/split_manifest.sha256
+language:
+  threshold: 0.8
+  min_detection_characters: 20
+cleaning:
+  min_tokens: 3
+  max_tokens: 512
+  repeated_punctuation_cap: 3
+split:
+  train_ratio: 0.8
+  validation_ratio: 0.1
+  test_ratio: 0.1
+  candidate_count: 30
 mlflow:
   tracking_uri: sqlite:///mlflow.db

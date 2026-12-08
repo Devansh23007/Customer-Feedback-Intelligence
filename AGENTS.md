@@ -91,7 +91,7 @@ make lint
 ./tasks.ps1 lint
 make test
 ./tasks.ps1 test
-make data                  # Phase 1 stub until implemented
+make data                  # ingest, clean, and group-split configured data
 ./tasks.ps1 data
 make train-baseline        # Phase 1 stub until implemented
 ./tasks.ps1 train-baseline

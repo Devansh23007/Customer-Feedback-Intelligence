@@ -36,8 +36,12 @@ switch ($Target) {
         exit $LASTEXITCODE
     }
     'data' {
-        Write-Output 'Not implemented until Phase 1'
-        exit 0
+        & $VenvPython -m cfip.data.ingest --config configs/data.yaml
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+        & $VenvPython -m cfip.data.clean --config configs/data.yaml
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+        & $VenvPython -m cfip.data.split --config configs/data.yaml
+        exit $LASTEXITCODE
     }
     'train-baseline' {
         Write-Output 'Not implemented until Phase 1'

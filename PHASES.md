@@ -27,9 +27,9 @@ Legend: `[ ]` todo, `[~]` in progress, `[x]` done.
 
 **Goal:** Trusted data and a baseline to beat.
 
-- [ ] `ingest.py`: download Amazon (2-3 categories), SemEval, Twitter; write canonical schema
-- [ ] `clean.py`: implement cleaning steps (DESIGN 1.3) with unit tests
-- [ ] `split.py`: group split by `product_id`; save manifest and hash
+- [x] Implement source loaders in `ingest.py` and canonical schema validation; Amazon automatic download is unverified, with local fallbacks documented
+- [x] `clean.py`: implement cleaning steps (DESIGN 1.3) with unit tests
+- [x] `split.py`: group split by `product_id`; save manifest and hash
 - [ ] EDA notebook: class balance, length distribution, top n-grams per class, category skew, duplicates, rating vs. text-sentiment disagreement
 - [ ] Hand-verify ~300 test reviews as gold subset
 - [ ] TF-IDF + LogReg and LinearSVC baselines with tuned hyperparameters
