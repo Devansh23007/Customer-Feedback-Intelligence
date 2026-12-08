@@ -2,16 +2,38 @@ seed: 42
 data:
   train_path: data/processed/train.parquet
   val_path: data/processed/val.parquet
+  test_path: data/processed/test.parquet
+  split_hash_path: data/processed/split_manifest.sha256
+  split_manifest_path: data/processed/split_manifest.parquet
   text_col: text
   label_col: label
 model:
   candidates: [logistic_regression, linear_svc]
   preprocessing: raw
+  class_weight: balanced
   tfidf:
+    min_df: 5
+    sublinear_tf: true
     max_features: 50000
     ngram_range: [1, 2]
+  logistic_regression:
+    c_grid: [0.1, 1.0, 10.0]
+    max_iter: 1000
+  linear_svc:
+    c_grid: [0.1, 1.0, 10.0]
+    max_iter: 1000
 training:
   validation_metric: f1_macro
+  bootstrap_resamples: 1000
+  confidence_level: 0.95
+  model_dir: models/sentiment/baseline
+gold:
+  path: data/annotations/gold_sentiment_todo.csv
+  per_class: 100
+preprocessing_study:
+  sample_size: 50000
+  spacy_model: en_core_web_sm
+  results_path: docs/preprocessing_study.md
 mlflow:
   tracking_uri: sqlite:///mlflow.db
   experiment: sentiment-baseline

@@ -26,3 +26,5 @@ dist/
 Thumbs.db
 mlflow.db
 mlartifacts/
+.venv-ci/
+venv-ci/

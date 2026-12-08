@@ -26,6 +26,7 @@ nlp = [
   "datasets==5.2.0",
   "langdetect==1.0.9",
   "emoji==2.16.0",
+  "nltk",
   "spacy==3.8.18",
   "bertopic==0.17.4",
   "sentence-transformers==6.3.0",
@@ -39,6 +40,7 @@ dev = [
   "mypy==2.4.1",
   "pre-commit==4.7.0",
   "types-PyYAML",
+  "matplotlib==3.11.2",
 ]
 
 [tool.setuptools]

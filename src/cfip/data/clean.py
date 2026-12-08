@@ -59,7 +59,7 @@ def demojize_text(text: str) -> str:
         import emoji
     except ImportError:
         return _demojize_with_unicode_names(text)
-    return emoji.demojize(text, language="en")
+    return str(emoji.demojize(text, language="en"))
 
 
 def _demojize_with_unicode_names(text: str) -> str:

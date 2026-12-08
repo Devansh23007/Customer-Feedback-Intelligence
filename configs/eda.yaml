@@ -1,0 +1,17 @@
+seed: 42
+data:
+  cleaned_path: data/interim/reviews_cleaned.parquet
+  train_path: data/processed/train.parquet
+  val_path: data/processed/val.parquet
+  test_path: data/processed/test.parquet
+output:
+  figures_dir: docs/figures
+  findings_path: docs/eda_findings.md
+analysis:
+  near_duplicate_sample_size: 500
+  near_duplicate_similarity_threshold: 0.95
+  log_odds_min_document_frequency: 5
+  log_odds_max_features: 40000
+  log_odds_prior_strength: 1000
+  top_terms_per_class: 15
+  negative_terms_for_rating_audit: 25
