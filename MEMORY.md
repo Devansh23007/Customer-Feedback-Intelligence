@@ -17,11 +17,11 @@
 
 | Field | Value |
 |-------|-------|
-| Current phase | Phase 1B: label audit, EDA, gold subset, and baselines |
-| Last completed task | Audited label eligibility, generated EDA findings/figures, and sampled the 300-row gold TODO file |
-| Next task | Hand-label the gold CSV, then run baseline tuning and its final test evaluation |
-| Blockers | Baseline training and human labels are pending; NLTK and en_core_web_sm are not installed in this environment |
-| Last updated | 2026-12-08 |
+| Current phase | Phase 2A: transformer sentiment implementation |
+| Last completed task | Phase 1 data pipeline, EDA, hand-labeled gold subset, and baseline evaluation (owner-reported) |
+| Next task | Run the transformer smoke config on Colab/Kaggle, review token length statistics, then train DistilBERT |
+| Blockers | Transformer training requires a remote GPU environment and exported data; no training was run in this workspace |
+| Last updated | 2026-12-09 |
 
 ## 3. Decisions Log
 
@@ -48,6 +48,10 @@ Format: `ID | Date | Decision | Why | Alternatives rejected`
 | D-017 | 2026-12-08 | The 300-review gold subset is sampled from eligible Amazon TEST rows, 100 per rating-derived class | Oversample negative and neutral examples for manual review; keep the subset separate from headline test metrics | Sampling proportional to the naturally imbalanced label distribution |
 | D-018 | 2026-12-08 | Preprocessing comparison uses a seeded stratified 50,000-row TRAIN sample and the full VAL set | Bound CPU work while preserving a common validation comparison | Lemmatizing all 334,292 eligible training rows |
 | D-019 | 2026-12-08 | Add NLTK to the NLP extra and matplotlib 3.11.2 to dev | Support Snowball stemming and the EDA plots; matplotlib 3.11.2 is present locally and NLTK is absent | New dependencies outside the approved extras |
+| D-020 | 2026-12-09 | Use normalized inverse-frequency weighted cross-entropy as a config-switchable loss | Mitigate label imbalance while allowing an ablation | Unweighted cross-entropy only |
+| D-021 | 2026-12-09 | Select and early-stop checkpoints on validation macro-F1; read TEST only in explicit final evaluation | Preserve the held-out test set for final model evaluation | Selecting checkpoints on TEST |
+| D-022 | 2026-12-09 | Keep transformer `max_length` at 128 pending tokenizer length statistics from the smoke run | Measure the actual tokenizer distribution before changing truncation | Guessing a longer context length from raw word counts |
+| D-023 | 2026-12-09 | Use a custom PyTorch training loop and epoch checkpoints/resume rather than Trainer | Avoid an `accelerate` dependency and keep resume state explicit | Adding another dependency |
 
 ## 4. Environment
 
@@ -79,6 +83,10 @@ Pinned optional groups from `pyproject.toml`: transformers 5.26.0, torch 2.15.0,
 - **Label audit:** Amazon labels match rating mapping; all SemEval and Twitter labels are null. Eligible sentiment counts: Amazon train 328,492, val 40,978, test 41,176.
 - **Known data issues:** SemEval sentence and Twitter conversation grouping keys are proxies, not actual product IDs; SemEval aspect annotations remain only in untouched XML; dataset licenses remain unverified.
 - **EDA:** neutrals have longer mean text (76.31 tokens) than negatives (60.24) and positives (61.97); normalized exact duplicates are 0.23%; 1.37% of cleaned rows have three or fewer tokens. The 25-negative-term screen flags 25.86% of 4/5-star Amazon reviews as candidates for human review; this is a keyword proxy, not verified label disagreement. Near-duplicate estimate was 0/500 at cosine >=0.95 and is sample-limited. See `docs/eda_findings.md`.
+- Gold subset (n=300, single annotator, class-balanced by derived label): rating-derived labels agree with human labels on 76.3% of rows (macro-F1 0.765, 95% CI 0.720-0.808). Per-class F1: neg 0.778, neu 0.657, pos 0.860. Neutral is the least reliable.
+- **Sentiment baseline (Amazon, eligible rows). Val macro-F1**: LogReg C=0.1/1/10 = 0.658/0.668/0.647; LinearSVC C=0.1/1/10 = 0.690/0.666/0.632. Selected: LinearSVC C=0.1 (best C is at the grid edge). Test, evaluated once: macro-F1 0.6938 (95% CI 0.6876-0.7009), accuracy 0.876; majority-class accuracy 0.807. Gold (n=300, single annotator): star-derived labels agree with human labels 76.3% (macro-F1 0.765); disagreement is almost entirely at the neutral boundary.
+- **Transformer export:** not yet generated in this workspace; use `python scripts/export_training_data.py` after confirming the local source data and completed gold CSV are available.
+- **Transformer results:** no DistilBERT or RoBERTa training/evaluation has been run; Results Log remains empty for these models.
 
 ## 6. Results Log
 
@@ -124,6 +132,8 @@ Append as you go. Examples of the kind of entry to write:
 - `2026-12-08`: The project owner reports that ingest, clean, and split completed locally on real data. The supplied split manifest SHA-256 is `2d9cb67a8abeaf35cbc4ea0c96434c5d0f3d4316cd59411e4d33796bfa3621b0`; row counts and class balance remain unfilled.
 - `2026-12-08`: Phase 1B verification: Ruff check passed; Ruff format check reported 57 files already formatted; mypy passed on 28 source files (with the existing unused-optional-override note); pytest reported 47 passed and one upstream MLflow/SQLAlchemy deprecation warning. The real-data label audit passed; EDA figures/findings and the 300-row gold TODO CSV were generated. Baseline and preprocessing training were not run; the test set was not opened by the baseline CLI.
 - `2026-12-08`: NLTK and the spaCy `en_core_web_sm` model are absent in this environment. The preprocessing study will require NLTK for stemming and will skip the lemmatized variant unless the model is present; no download was attempted.
+- `2026-12-09`: Phase 2A transformer/export/comparison/import code, configs, tests, and Colab/Kaggle docs added. No pretrained weights, network, or project transformer training run was used. The optional local integration test used a randomly initialized tiny BERT only, and verified overfit on 32 synthetic rows plus checkpoint resume.
+- `2026-12-09`: Phase 2A verification in the repository Python 3.11.9 venv: `ruff check .` passed; `ruff format --check .` reported 67 files already formatted; `mypy src` passed on 30 source files (with the existing unused-optional-override note); `pytest -q` reported 56 passed and one upstream MLflow/SQLAlchemy deprecation warning. No dependency install or network command was run.
 - `2026-12-07`: Phase 1A synthetic tests cover cleaning, label mapping, canonical schema validation, group leakage, ratios, determinism, and manifest hashing. The dataset loader fallback contracts are in `docs/data_ingestion.md`.
 - `2026-12-07`: Phase 1A verification in the repository Python 3.11.9 venv: Ruff check and format check passed; mypy passed with an unused-override note; pytest reported 31 passed and one upstream MLflow/SQLAlchemy deprecation warning. All three module `--help` commands, all six config YAML parses/SQLite URI checks, docker-compose YAML parsing, and PowerShell syntax parsing passed.
 

@@ -90,6 +90,7 @@ ignore_missing_imports = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["."]
 addopts = "--cov=cfip --cov-report=term-missing"
 
 [tool.coverage.run]

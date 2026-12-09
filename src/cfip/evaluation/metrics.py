@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Any, cast
+from typing import Any
 
 import numpy as np
 from sklearn.metrics import accuracy_score, classification_report, confusion_matrix, f1_score
@@ -20,7 +20,7 @@ def _macro_f1_from_counts(counts: np.ndarray) -> np.ndarray:
         out=np.zeros_like(true_positive, dtype=float),
         where=denominator != 0,
     )
-    return cast(np.ndarray, per_class.mean(axis=-1))
+    return np.asarray(per_class.mean(axis=-1), dtype=float)
 
 
 def bootstrap_macro_f1_ci(

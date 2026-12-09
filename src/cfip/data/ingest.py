@@ -12,7 +12,7 @@ from collections.abc import Iterable, Mapping
 from datetime import UTC, datetime
 from itertools import islice
 from pathlib import Path
-from typing import Any, Literal, Protocol, cast
+from typing import Any, Literal, Protocol
 
 import pandas as pd
 from pydantic import BaseModel, ConfigDict
@@ -109,7 +109,7 @@ def _timestamp(value: object) -> datetime | None:
     parsed = pd.to_datetime(value, utc=True, errors="coerce")
     if pd.isna(parsed):
         return None
-    return cast(datetime, parsed.to_pydatetime())
+    return datetime.fromtimestamp(float(parsed.timestamp()), tz=UTC)
 
 
 def _make_record(

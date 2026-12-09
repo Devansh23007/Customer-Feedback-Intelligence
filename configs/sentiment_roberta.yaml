@@ -1,0 +1,37 @@
+seed: 42
+data:
+  train_path: data/export/train.parquet
+  val_path: data/export/val.parquet
+  test_path: data/export/test.parquet
+  gold_path: data/export/gold_sentiment.csv
+  split_hash_path: data/export/split_manifest.sha256
+  text_col: text
+  label_col: label
+  review_id_col: review_id
+  category_col: category
+labels: [neg, neu, pos]
+model:
+  name: roberta-base
+  max_length: 128
+  class_weighted_loss: true
+training:
+  learning_rate: 1.5e-5
+  batch_size: 16
+  gradient_accumulation_steps: 2
+  epochs: 3
+  warmup_ratio: 0.06
+  weight_decay: 0.01
+  fp16: true
+  early_stopping_patience: 1
+  stratified_subsample_size: null
+  token_stats_sample_size: 5000
+  num_workers: 0
+evaluation:
+  bootstrap_resamples: 1000
+  confidence_level: 0.95
+  ece_bins: 10
+mlflow:
+  tracking_uri: sqlite:///mlflow.db
+  experiment: sentiment-transformers
+  run_name: sentiment-roberta-lr1-5e-5-v1
+output_dir: models/sentiment/roberta

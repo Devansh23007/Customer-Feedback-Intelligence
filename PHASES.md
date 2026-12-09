@@ -47,7 +47,7 @@ Legend: `[ ]` todo, `[~]` in progress, `[x]` done.
 
 **Goal:** Beat the baseline with evidence; add aspect-level understanding.
 
-- [ ] Training script with config + MLflow logging, seed control
+- [x] Training script with config + MLflow logging, seed control (Phase 2A implementation; no training run claimed)
 - [ ] Fine-tune DistilBERT (small subsample first to validate pipeline, then full)
 - [ ] Fine-tune RoBERTa (GPU on Colab/Kaggle); export artifacts
 - [ ] Evaluation: macro-F1, per-class metrics, confusion matrix, ECE, bootstrap CIs

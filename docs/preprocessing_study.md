@@ -1,18 +1,9 @@
 # Preprocessing comparison
 
-Not run yet. The table is populated by
-`python -m cfip.models.preprocessing_study --config configs/sentiment_baseline.yaml`
-after baseline tuning creates the selected LogisticRegression C. No metrics are
-reported until that command runs.
-
-The study uses a seeded stratified sample of 50,000 eligible TRAIN rows and the
-full eligible VAL set. It compares raw text, NLTK Snowball stemming, and
-spaCy lemmatization with the parser and NER disabled. If
-`en_core_web_sm` is unavailable, the lemma variant is skipped without a
-download.
+Training uses a seeded stratified sample of 50,000 rows; validation uses all 40,978 eligible rows. The same LogisticRegression C=1 is used for each variant.
 
 | Variant | Train rows | Validation rows | Accuracy | Macro-F1 | 95% CI |
 |---|---:|---:|---:|---:|---|
-| raw | unfilled | unfilled | unfilled | unfilled | unfilled |
-| stemmed | unfilled | unfilled | unfilled | unfilled | unfilled |
-| lemmatized | unfilled | unfilled | unfilled | unfilled | unfilled |
+| raw | 50000 | 40978 | 0.8270 | 0.6494 | [0.6433, 0.6560] |
+| stemmed | 50000 | 40978 | 0.8264 | 0.6487 | [0.6419, 0.6552] |
+| lemmatized | 50000 | 40978 | 0.8242 | 0.6478 | [0.6412, 0.6538] |
