@@ -50,3 +50,13 @@ def load_yaml(path: str | Path) -> dict[str, Any]:
 def load_config(path: str | Path, model: type[ModelT]) -> ModelT:
     """Load YAML and validate it against the supplied Pydantic model."""
     return model.model_validate(load_yaml(path))
+
+
+def get_config_value(config: dict[str, Any], key: str, *, context: str) -> Any:
+    """Read a required dotted-key value or raise an actionable configuration error."""
+    value: Any = config
+    for part in key.split("."):
+        if not isinstance(value, dict) or part not in value:
+            raise ValueError(f"{context} is missing required configuration key '{key}'")
+        value = value[part]
+    return value

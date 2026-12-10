@@ -20,12 +20,12 @@ model:
   max_length: 256
 training:
   batch_size: 16
-  epochs: 3
+  epochs: 8
   learning_rate: 2.0e-5
   warmup_ratio: 0.06
   weight_decay: 0.01
   fp16: true
-  early_stopping_patience: 1
+  early_stopping_patience: 2
   stratified_subsample_size: null
   token_stats_sample_size: 5000
   bootstrap_resamples: 1000

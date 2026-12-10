@@ -22,12 +22,12 @@ model:
   labels: [pos, neu, neg, conflict]
 training:
   batch_size: 16
-  epochs: 3
+  epochs: 8
   learning_rate: 2.0e-5
   warmup_ratio: 0.06
   weight_decay: 0.01
   fp16: true
-  early_stopping_patience: 1
+  early_stopping_patience: 2
   stratified_subsample_size: null
   bootstrap_resamples: 1000
   confidence_level: 0.95

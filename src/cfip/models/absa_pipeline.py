@@ -12,7 +12,7 @@ import pandas as pd
 
 from cfip.models.absa_apc import match_aspect_predictions
 from cfip.models.absa_ate import decode_aspect_terms, decode_bio_spans
-from cfip.utils.config import add_config_arguments, load_yaml
+from cfip.utils.config import add_config_arguments, get_config_value, load_yaml
 
 LOGGER = logging.getLogger(__name__)
 
@@ -218,9 +218,14 @@ def main() -> None:
     )
     import mlflow
 
-    mlflow.set_tracking_uri(config["mlflow"]["tracking_uri"])
-    mlflow.set_experiment(config["mlflow"]["experiment"])
-    with mlflow.start_run(run_name=f"{config['mlflow']['run_name']}-end-to-end-test"):
+    mlflow.set_tracking_uri(
+        get_config_value(config, "mlflow.tracking_uri", context="ABSA pipeline config")
+    )
+    mlflow.set_experiment(
+        get_config_value(config, "mlflow.experiment", context="ABSA pipeline config")
+    )
+    run_name = get_config_value(config, "mlflow.run_name", context="ABSA pipeline config")
+    with mlflow.start_run(run_name=f"{run_name}-end-to-end-test"):
         mlflow.log_metrics(
             {
                 f"{domain}_{metric}": float(value)

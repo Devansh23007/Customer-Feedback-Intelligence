@@ -12,3 +12,7 @@ apc_model_dir: models/absa/apc/best_model
 ate_max_length: 256
 apc_max_length: 256
 output_dir: models/absa/evaluation
+mlflow:
+  tracking_uri: sqlite:///mlflow.db
+  experiment: semeval-absa-end-to-end
+  run_name: semeval-absa-pipeline-v1
