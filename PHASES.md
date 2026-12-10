@@ -57,6 +57,8 @@ Legend: `[ ]` todo, `[~]` in progress, `[x]` done.
 - [ ] Run ABSA on Amazon sample; aspect normalization (lemma + embedding clustering)
 - [ ] Model cards for sentiment and ABSA
 
+Implementation note: ABSA parsing, configurable training/evaluation code, tests, inference and normalization scaffolding, and documentation are implemented. The SemEval models have not been trained or evaluated; Amazon inference and normalization have not been run. The run-dependent checklist items above remain open.
+
 **Deliverables:** trained models, comparison table (baseline vs. DistilBERT vs. RoBERTa), error analysis doc, ABSA results
 **Exit criteria:** best transformer beats baseline by >= 5 macro-F1 pts (or the reason it does not is documented); ABSA metrics reported on SemEval test
 

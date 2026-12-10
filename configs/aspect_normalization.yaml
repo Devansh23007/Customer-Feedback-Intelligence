@@ -1,0 +1,10 @@
+seed: 42
+data:
+  input_path: data/insights/aspects_raw.parquet
+  output_path: data/insights/aspects_normalized.parquet
+  clusters_path: data/insights/aspect_clusters.csv
+  text_column: term
+normalization:
+  spacy_model: en_core_web_sm
+  embedding_model: all-MiniLM-L6-v2
+  distance_threshold: 0.18

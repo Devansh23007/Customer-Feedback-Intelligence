@@ -94,3 +94,94 @@ output or a private dataset version to persist them between sessions. Resume
 using the same output directory and `--resume`; export the completed run and
 import it locally as above. Benchmark the smoke run before choosing full-run
 settings. No training duration has been measured here.
+
+## ABSA on Colab or Kaggle
+
+Prepare TRAIN and VAL locally, then explicitly prepare/export the official
+gold test split for final evaluation. Keep the copied `data/export_absa/`
+directory with project files when uploading. It contains slim Parquet splits
+and `sha256.json`.
+
+```powershell
+python -m cfip.data.semeval_absa --config configs/absa_ate.yaml
+python scripts/export_absa_data.py --config configs/absa_ate.yaml
+python -m cfip.data.semeval_absa --config configs/absa_ate.yaml --eval-test
+python scripts/export_absa_data.py --config configs/absa_ate.yaml --eval-test
+```
+
+In Colab, mount Drive, unpack the project archive, copy the uploaded ABSA
+export under `data/export_absa/`, and install the existing NLP extra:
+
+```python
+from google.colab import drive
+
+drive.mount("/content/drive")
+```
+
+```bash
+%cd /content
+!unzip -q /content/drive/MyDrive/cfip/cfip-absa-project.zip -d /content/cfip
+!mkdir -p /content/cfip/data/export_absa
+!cp -r /content/drive/MyDrive/cfip/data/export_absa/. /content/cfip/data/export_absa/
+%cd /content/cfip
+!python -m pip install -e '.[nlp]'
+```
+
+Run both one-epoch smoke configs first. They use 32 training examples and do
+not produce reportable results:
+
+```bash
+!python -m cfip.models.absa_ate --config configs/absa_ate_smoke.yaml --override output_dir=/content/drive/MyDrive/cfip/runs/ate-smoke
+!python -m cfip.models.absa_apc --config configs/absa_apc_smoke.yaml --override output_dir=/content/drive/MyDrive/cfip/runs/apc-smoke
+```
+
+Then run full ATE and APC jobs, persisting output directories to Drive:
+
+```bash
+!python -m cfip.models.absa_ate --config configs/absa_ate.yaml --override output_dir=/content/drive/MyDrive/cfip/runs/ate
+!python -m cfip.models.absa_apc --config configs/absa_apc.yaml --override output_dir=/content/drive/MyDrive/cfip/runs/apc
+```
+
+After a disconnect, rerun the corresponding command with `--resume`. Open the
+official gold test split only after model selection:
+
+```bash
+!python -m cfip.models.absa_ate --config configs/absa_ate.yaml --override output_dir=/content/drive/MyDrive/cfip/runs/ate --eval-test
+!python -m cfip.models.absa_apc --config configs/absa_apc.yaml --override output_dir=/content/drive/MyDrive/cfip/runs/apc --eval-test
+!python -m cfip.models.absa_pipeline --config configs/absa_pipeline.yaml --override ate_model_dir=/content/drive/MyDrive/cfip/runs/ate/best_model --override apc_model_dir=/content/drive/MyDrive/cfip/runs/apc/best_model --eval-test
+```
+
+Create a lean tar.gz containing run artifacts but excluding per-epoch
+checkpoints. List entries, count them, and check that no checkpoint paths are
+listed:
+
+```bash
+%cd /content/drive/MyDrive/cfip/runs
+!tar -czf absa-runs-lean.tar.gz --exclude='*/checkpoints' --exclude='*/checkpoints/*' ate apc
+!tar -tzf absa-runs-lean.tar.gz | tee absa-runs-contents.txt
+!wc -l absa-runs-contents.txt
+!tar -tzf absa-runs-lean.tar.gz | grep '/checkpoints/'
+```
+
+The grep command should print no entries. Download the archive and extract it
+locally so the directories are `models/absa/ate/` and `models/absa/apc/`, then
+import each run into local SQLite MLflow:
+
+```powershell
+python -m cfip.models.import_run --run-dir models/absa/ate
+python -m cfip.models.import_run --run-dir models/absa/apc
+```
+
+For Amazon inference, after the saved artifacts are in place, run:
+
+```powershell
+python scripts/apply_absa_to_amazon.py --config configs/absa_pipeline.yaml
+python -m cfip.features.aspect_normalize --config configs/aspect_normalization.yaml
+```
+
+Amazon sampling reads configured TRAIN and VAL inputs only. It writes
+resumable chunk files before assembling `data/insights/aspects_raw.parquet`
+and creates a manual `human_ok` sample CSV. Aspect normalization uses
+`en_core_web_sm` when available; otherwise it logs that lemmatization was
+skipped. Training and inference timing is unmeasured; benchmark the smoke
+configs on the selected accelerator first.

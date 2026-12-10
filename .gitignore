@@ -28,3 +28,7 @@ mlflow.db
 mlartifacts/
 .venv-ci/
 venv-ci/
+distilbert_lean.zip
+cfip-transformer.zip
+*.zip
+*.tar.gz

@@ -28,7 +28,7 @@ from sklearn.model_selection import train_test_split
 
 from cfip.evaluation.metrics import classification_metrics
 from cfip.models.baseline import LABELS
-from cfip.utils.config import load_yaml
+from cfip.utils.config import add_config_arguments, load_yaml
 from cfip.utils.seed import set_seed
 
 LOGGER = logging.getLogger(__name__)
@@ -56,6 +56,10 @@ class RunSummary(BaseModel):
     output_dir: str
     mlflow_run_id: str | None = None
     gold_metrics: dict[str, Any] | None = None
+    phase: str = "2A"
+    task: str | None = None
+    conflict_terms_dropped_train: int | None = None
+    conflict_terms_dropped_val: int | None = None
 
 
 class TextDataset:
@@ -868,6 +872,7 @@ def _build_run_summary(
         "best_val_macro_f1": float(best_macro_f1),
         "output_dir": str(config["output_dir"]),
         "mlflow_run_id": run_id,
+        "phase": "2A",
     }
 
 
@@ -1084,8 +1089,7 @@ def _load_config(config_path: str, overrides: list[str]) -> dict[str, Any]:
 def main() -> None:
     """Run training, or separately evaluate a saved best model."""
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--config", required=True)
-    parser.add_argument("--override", action="append", default=[])
+    add_config_arguments(parser)
     parser.add_argument("--eval-test", action="store_true")
     parser.add_argument("--eval-gold", action="store_true")
     parser.add_argument("--resume", action="store_true")

@@ -1,0 +1,38 @@
+seed: 42
+phase: 2B
+data:
+  files:
+    train:
+      laptops: data/raw/semeval2014/Laptop_Train_v2.xml
+      restaurants: data/raw/semeval2014/Restaurants_Train_v2.xml
+    test:
+      laptops: data/raw/semeval2014/Laptops_Test_Gold.xml
+      restaurants: data/raw/semeval2014/Restaurants_Test_Gold.xml
+  validation_fraction: 0.1
+  include_conflict: false
+  output_dir: data/processed
+  export_dir: data/export_absa
+  train_path: data/export_absa/train.parquet
+  val_path: data/export_absa/val.parquet
+  test_path: data/export_absa/test.parquet
+model:
+  name: bert-base-uncased
+  max_length: 256
+training:
+  batch_size: 16
+  epochs: 3
+  learning_rate: 2.0e-5
+  warmup_ratio: 0.06
+  weight_decay: 0.01
+  fp16: true
+  early_stopping_patience: 1
+  stratified_subsample_size: null
+  token_stats_sample_size: 5000
+  bootstrap_resamples: 1000
+  confidence_level: 0.95
+  num_workers: 0
+mlflow:
+  tracking_uri: sqlite:///mlflow.db
+  experiment: semeval-absa-ate
+  run_name: semeval-ate-bert-v1
+output_dir: models/absa/ate

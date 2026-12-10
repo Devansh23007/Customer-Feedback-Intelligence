@@ -1,5 +1,7 @@
 """CPU-only transformer helper tests that do not require NLP extras."""
 
+import argparse
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -13,6 +15,7 @@ from cfip.models.transformer import (
     stratified_subsample,
     validate_run_summary,
 )
+from cfip.utils.config import add_config_arguments
 
 
 def test_class_weights_are_inverse_frequency_and_mean_one() -> None:
@@ -51,8 +54,17 @@ def test_paired_bootstrap_is_reproducible() -> None:
 
 
 def test_override_and_run_summary_schema() -> None:
-    changed = apply_overrides({"training": {"epochs": 3}}, ["training.epochs=1"])
+    parser = argparse.ArgumentParser()
+    add_config_arguments(parser)
+    args = parser.parse_args(
+        ["--config", "config.yaml", "--override", "training.epochs=1", "--override", "seed=7"]
+    )
+    changed = apply_overrides(
+        {"training": {"epochs": 3}, "seed": 42},
+        args.override,
+    )
     assert changed["training"]["epochs"] == 1
+    assert changed["seed"] == 7
     summary = {
         "model_name": "tiny",
         "config": {},

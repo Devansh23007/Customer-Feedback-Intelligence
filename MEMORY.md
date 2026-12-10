@@ -17,11 +17,11 @@
 
 | Field | Value |
 |-------|-------|
-| Current phase | Phase 2A: transformer sentiment implementation |
-| Last completed task | Phase 1 data pipeline, EDA, hand-labeled gold subset, and baseline evaluation (owner-reported) |
-| Next task | Run the transformer smoke config on Colab/Kaggle, review token length statistics, then train DistilBERT |
-| Blockers | Transformer training requires a remote GPU environment and exported data; no training was run in this workspace |
-| Last updated | 2026-12-09 |
+| Current phase | Phase 2B: ABSA implementation complete; training and evaluation pending |
+| Last completed task | ABSA XML preparation, ATE/APC training and evaluation code, inference pipeline, normalization, tests, and docs |
+| Next task | Export SemEval train/val and gold test locally, then run ABSA smoke configs on Colab before full training |
+| Blockers | ABSA model training/evaluation requires a remote GPU; no ABSA training or real-data evaluation was run in this workspace |
+| Last updated | 2026-12-10 |
 
 ## 3. Decisions Log
 
@@ -52,6 +52,12 @@ Format: `ID | Date | Decision | Why | Alternatives rejected`
 | D-021 | 2026-12-09 | Select and early-stop checkpoints on validation macro-F1; read TEST only in explicit final evaluation | Preserve the held-out test set for final model evaluation | Selecting checkpoints on TEST |
 | D-022 | 2026-12-09 | Keep transformer `max_length` at 128 pending tokenizer length statistics from the smoke run | Measure the actual tokenizer distribution before changing truncation | Guessing a longer context length from raw word counts |
 | D-023 | 2026-12-09 | Use a custom PyTorch training loop and epoch checkpoints/resume rather than Trainer | Avoid an `accelerate` dependency and keep resume state explicit | Adding another dependency |
+| D-024 | 2026-12-10 | Drop `conflict` polarity terms from the default APC three-class run and report dropped counts; allow a configured four-class run | Keep the default headline metric comparable while preserving an explicit conflict-inclusive option | Silently mapping conflict to another class |
+| D-025 | 2026-12-10 | Carve validation as a seeded 10% sample within each SemEval training domain, with one row per sentence | SemEval has no official development set; this preserves domain coverage without sentence leakage | Reading official test for selection |
+| D-026 | 2026-12-10 | Use exact character span as the ATE headline and exact span plus polarity as the end-to-end headline; also report relaxed ATE overlap scores | Make strictness explicit and retain a diagnostic overlap metric | Treating overlap as exact correctness |
+| D-027 | 2026-12-10 | Train ATE and APC jointly across the laptop and restaurant domains | Use the two annotated SemEval domains in one task model, then report metrics per domain and combined | Separate single-domain models |
+| D-028 | 2026-12-10 | Sample Amazon aspect inference only from eligible TRAIN and VAL rows | Keep the held-out sentiment test split untouched | Sampling from all available splits |
+Paired bootstrap, DistilBERT vs baseline (seed 42, 1000 resamples, same review IDs). Test (n=41,176): 0.6938 to 0.7200, difference +0.0262, 95% CI [0.0197, 0.0329]. Gold (n=300, human labels): 0.6670 to 0.7781, difference +0.1111, 95% CI [0.0558, 0.1704]. Both exclude zero. The test gain is below the 5-pt PRD target. Gold is a single-annotator, class-balanced sample, so treat the large gold gap as suggestive.
 
 ## 4. Environment
 
@@ -87,6 +93,8 @@ Pinned optional groups from `pyproject.toml`: transformers 5.26.0, torch 2.15.0,
 - **Sentiment baseline (Amazon, eligible rows). Val macro-F1**: LogReg C=0.1/1/10 = 0.658/0.668/0.647; LinearSVC C=0.1/1/10 = 0.690/0.666/0.632. Selected: LinearSVC C=0.1 (best C is at the grid edge). Test, evaluated once: macro-F1 0.6938 (95% CI 0.6876-0.7009), accuracy 0.876; majority-class accuracy 0.807. Gold (n=300, single annotator): star-derived labels agree with human labels 76.3% (macro-F1 0.765); disagreement is almost entirely at the neutral boundary.
 - **Transformer export:** not yet generated in this workspace; use `python scripts/export_training_data.py` after confirming the local source data and completed gold CSV are available.
 - **Transformer results:** no DistilBERT or RoBERTa training/evaluation has been run; Results Log remains empty for these models.
+- Sentiment, DistilBERT (distilbert-base-uncased, max_length 128, class-weighted CE, lr 2e-5, bs 32, best epoch 2 of 3, early stopping). Val macro-F1 0.7211. Test (read once): macro-F1 0.7200 (95% CI 0.7140-0.7259), accuracy 0.8653, ECE 0.033; per-class F1 neg 0.752 / neu 0.468 / pos 0.941. Gold (n=300, single annotator): macro-F1 0.778 (CI 0.728-0.825), agreement with human labels 77.7% vs 76.3% for star-derived labels. Baseline test macro-F1 0.6938, so the gain is +2.6 pts, below the 5-pt PRD target. Neutral precision is the main weakness (0.355). Ablation on a 20k subsample, 1 epoch: weights on 0.650 vs off 0.605 val macro-F1. Trained on a Colab T4.
+- **ABSA:** parser, split/export, ATE/APC training/evaluation scaffolding, end-to-end pipeline, Amazon sample inference, and normalization code are implemented with synthetic tests. No real SemEval ABSA preparation, model training, test evaluation, or Amazon inference/normalization was run here. ABSA Results Log remains empty.
 
 ## 6. Results Log
 
@@ -134,6 +142,7 @@ Append as you go. Examples of the kind of entry to write:
 - `2026-12-08`: NLTK and the spaCy `en_core_web_sm` model are absent in this environment. The preprocessing study will require NLTK for stemming and will skip the lemmatized variant unless the model is present; no download was attempted.
 - `2026-12-09`: Phase 2A transformer/export/comparison/import code, configs, tests, and Colab/Kaggle docs added. No pretrained weights, network, or project transformer training run was used. The optional local integration test used a randomly initialized tiny BERT only, and verified overfit on 32 synthetic rows plus checkpoint resume.
 - `2026-12-09`: Phase 2A verification in the repository Python 3.11.9 venv: `ruff check .` passed; `ruff format --check .` reported 67 files already formatted; `mypy src` passed on 30 source files (with the existing unused-optional-override note); `pytest -q` reported 56 passed and one upstream MLflow/SQLAlchemy deprecation warning. No dependency install or network command was run.
+- `2026-12-10`: Phase 2B synthetic-only verification in the repository Python 3.11.9 venv: Ruff passed; format check reported 80 files already formatted; mypy passed on 35 source files (with the existing unused-optional-override note); pytest reported 68 passed and one upstream MLflow/SQLAlchemy deprecation warning. No ABSA training, real SemEval preparation/evaluation, Amazon inference, network command, or dependency installation was run.
 - `2026-12-07`: Phase 1A synthetic tests cover cleaning, label mapping, canonical schema validation, group leakage, ratios, determinism, and manifest hashing. The dataset loader fallback contracts are in `docs/data_ingestion.md`.
 - `2026-12-07`: Phase 1A verification in the repository Python 3.11.9 venv: Ruff check and format check passed; mypy passed with an unused-override note; pytest reported 31 passed and one upstream MLflow/SQLAlchemy deprecation warning. All three module `--help` commands, all six config YAML parses/SQLite URI checks, docker-compose YAML parsing, and PowerShell syntax parsing passed.
 

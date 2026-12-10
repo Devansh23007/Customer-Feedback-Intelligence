@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import argparse
 from pathlib import Path
 from typing import Any, TypeVar
 
@@ -10,6 +11,19 @@ from pydantic import BaseModel, ConfigDict
 from pydantic_settings import BaseSettings
 
 ModelT = TypeVar("ModelT", bound=BaseModel)
+
+
+def add_config_arguments(
+    parser: argparse.ArgumentParser,
+    *,
+    default_config: str | None = None,
+) -> None:
+    """Add the shared config path and repeatable dotted-key overrides to a CLI parser."""
+    if default_config is None:
+        parser.add_argument("--config", required=True)
+    else:
+        parser.add_argument("--config", default=default_config)
+    parser.add_argument("--override", action="append", default=[])
 
 
 class Settings(BaseSettings):

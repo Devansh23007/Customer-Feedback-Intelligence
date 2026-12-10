@@ -1,0 +1,14 @@
+seed: 42
+data:
+  test_path: data/export_absa/test.parquet
+  amazon_train_path: data/processed/train.parquet
+  amazon_val_path: data/processed/val.parquet
+  amazon_output_path: data/insights/aspects_raw.parquet
+  amazon_quality_path: data/insights/aspect_precision_sample.csv
+  amazon_sample_size: 50000
+  amazon_chunk_size: 500
+ate_model_dir: models/absa/ate/best_model
+apc_model_dir: models/absa/apc/best_model
+ate_max_length: 256
+apc_max_length: 256
+output_dir: models/absa/evaluation
