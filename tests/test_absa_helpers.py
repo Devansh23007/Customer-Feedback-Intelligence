@@ -15,6 +15,7 @@ from cfip.models.absa_ate import (
     decode_bio_spans,
     span_metrics,
 )
+from cfip.models.absa_pipeline import ABSAPipeline
 
 
 def test_sentence_pair_and_apc_weights_and_conflict_filter():
@@ -110,6 +111,102 @@ def test_ate_bio_char_offset_round_trip_tiny_random_bert(tmp_path):
     ]
     assert encoded["labels"].count(-100) >= 2
     del torch
+
+
+def test_pipeline_microbatch_outputs_match_for_batch_sizes_one_and_seven(tmp_path):
+    torch = pytest.importorskip("torch")
+    transformers = pytest.importorskip("transformers")
+    torch.manual_seed(19)
+    vocab = tmp_path / "vocab.txt"
+    vocab.write_text(
+        "[PAD]\n[UNK]\n[CLS]\n[SEP]\n[MASK]\nbattery\nlife\nscreen\nworks\nwell\n"
+        "very\nlong\nlasting\nand\nbright\nclear\ntoday\n",
+        encoding="utf-8",
+    )
+    tokenizer = transformers.BertTokenizerFast(vocab=str(vocab), do_lower_case=True)
+    ate_config = transformers.BertConfig(
+        vocab_size=tokenizer.vocab_size,
+        hidden_size=16,
+        num_hidden_layers=1,
+        num_attention_heads=2,
+        intermediate_size=24,
+        num_labels=3,
+        hidden_dropout_prob=0.0,
+        attention_probs_dropout_prob=0.0,
+    )
+    ate_model = transformers.BertForTokenClassification(ate_config).eval()
+    with torch.no_grad():
+        ate_model.classifier.weight.zero_()
+        ate_model.classifier.bias.fill_(-100.0)
+        ate_model.classifier.bias[1] = 100.0
+    apc_config = transformers.BertConfig(
+        vocab_size=tokenizer.vocab_size,
+        hidden_size=16,
+        num_hidden_layers=1,
+        num_attention_heads=2,
+        intermediate_size=24,
+        num_labels=3,
+        id2label={0: "neg", 1: "neu", 2: "pos"},
+        hidden_dropout_prob=0.0,
+        attention_probs_dropout_prob=0.0,
+    )
+    apc_model = transformers.BertForSequenceClassification(apc_config).eval()
+
+    def make_pipeline(batch_size: int) -> ABSAPipeline:
+        pipeline = ABSAPipeline.__new__(ABSAPipeline)
+        pipeline.torch = torch
+        pipeline.device = torch.device("cpu")
+        pipeline.ate_tokenizer = tokenizer
+        pipeline.apc_tokenizer = tokenizer
+        pipeline.ate_model = ate_model
+        pipeline.apc_model = apc_model
+        pipeline.max_length = 64
+        pipeline.apc_max_length = 64
+        pipeline.ate_batch_size = batch_size
+        pipeline.apc_batch_size = batch_size
+        pipeline.polarity_labels = ["neg", "neu", "pos"]
+        return pipeline
+
+    forward_calls = {"ate": 0, "apc": 0}
+
+    def require_inference_mode(module, _inputs):
+        assert torch.is_inference_mode_enabled()
+        if module is ate_model:
+            forward_calls["ate"] += 1
+        elif module is apc_model:
+            forward_calls["apc"] += 1
+
+    ate_hook = ate_model.register_forward_pre_hook(require_inference_mode)
+    apc_hook = apc_model.register_forward_pre_hook(require_inference_mode)
+    texts = [
+        "battery works",
+        "screen works very well today",
+        "battery life lasts long",
+        "screen is bright and clear",
+        "battery works well",
+        "screen bright",
+        "battery life works very well",
+    ]
+    try:
+        single = make_pipeline(1).predict_batch(texts)
+        seven = make_pipeline(7).predict_batch(texts)
+    finally:
+        ate_hook.remove()
+        apc_hook.remove()
+
+    assert len(single) == len(seven) == len(texts)
+    assert forward_calls["ate"] > 0 and forward_calls["apc"] > 0
+    assert any(single)
+    for single_row, seven_row in zip(single, seven, strict=True):
+        assert len(single_row) == len(seven_row)
+        for one, batched in zip(single_row, seven_row, strict=True):
+            assert (one["term"], one["start"], one["end"], one["polarity"]) == (
+                batched["term"],
+                batched["start"],
+                batched["end"],
+                batched["polarity"],
+            )
+            assert one["confidence"] == pytest.approx(batched["confidence"], abs=1e-6)
 
 
 def test_training_split_loaders_do_not_open_test(monkeypatch):

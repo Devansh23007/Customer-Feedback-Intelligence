@@ -42,18 +42,37 @@ def stratified_category_sample(frame: pd.DataFrame, *, sample_size: int, seed: i
     return pd.concat(samples).sort_values("review_id").reset_index(drop=True)
 
 
+def load_amazon_partition(
+    path: str | Path, *, expected_split: str, input_format: str
+) -> pd.DataFrame:
+    """Load one configured Amazon partition in processed or slim-export format."""
+    frame = pd.read_parquet(path)
+    if input_format == "processed":
+        from cfip.models.baseline import eligible_rows
+
+        return eligible_rows(frame, expected_split=expected_split)
+    if input_format == "export":
+        from cfip.models.transformer import validate_export_frame
+
+        return validate_export_frame(frame, expected_split=expected_split)
+    raise ValueError("amazon_input_format must be 'processed' or 'export'")
+
+
 def apply_to_sample(
     config: dict[str, Any], *, pipeline: ABSAPipeline | None = None
 ) -> pd.DataFrame:
     """Load only eligible TRAIN/VAL rows, resume completed chunks, and write outputs."""
     set_seed(int(config["seed"]))
-    from cfip.models.baseline import eligible_rows
-
-    train = eligible_rows(
-        pd.read_parquet(config["data"]["amazon_train_path"]), expected_split="train"
+    input_format = str(config["data"].get("amazon_input_format", "processed"))
+    train = load_amazon_partition(
+        config["data"]["amazon_train_path"],
+        expected_split="train",
+        input_format=input_format,
     )
-    validation = eligible_rows(
-        pd.read_parquet(config["data"]["amazon_val_path"]), expected_split="val"
+    validation = load_amazon_partition(
+        config["data"]["amazon_val_path"],
+        expected_split="val",
+        input_format=input_format,
     )
     source = pd.concat([train, validation], ignore_index=True)
     sample = stratified_category_sample(
@@ -66,6 +85,8 @@ def apply_to_sample(
         config["apc_model_dir"],
         ate_max_length=int(config["ate_max_length"]),
         apc_max_length=int(config["apc_max_length"]),
+        ate_batch_size=int(config["inference"]["ate_batch_size"]),
+        apc_batch_size=int(config["inference"]["apc_batch_size"]),
     )
     output_path = Path(config["data"]["amazon_output_path"])
     chunks_dir = output_path.parent / f".{output_path.stem}_chunks"

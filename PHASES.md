@@ -33,13 +33,13 @@ Legend: `[ ]` todo, `[~]` in progress, `[x]` done.
 - [x] `split.py`: group split by `product_id`; save manifest and hash
 - [x] EDA script/notebook: class balance, length distribution, top log-odds n-grams per class, category skew, duplicates, rating/text disagreement proxy
 - [x] Sample eligible Amazon TEST reviews into the balanced gold TODO CSV (100 per rating-derived class)
-- [ ] Hand-verify ~300 test reviews as gold subset
-- [ ] TF-IDF + LogReg and LinearSVC baselines with tuned hyperparameters
-- [ ] Log baseline metrics to MLflow; save model
-- [ ] Preprocessing comparison (raw vs. lemmatized vs. stemmed) on the baseline
+- [x] Hand-verify ~300 test reviews as gold subset
+- [x] TF-IDF + LogReg and LinearSVC baselines with tuned hyperparameters
+- [x] Log baseline metrics to MLflow; save model
+- [x] Preprocessing comparison (raw vs. lemmatized vs. stemmed) on the baseline
 
 **Deliverables:** processed parquet, EDA script and figures, baseline model, baseline metrics table
-**Exit criteria:** split leakage test passes; baseline macro-F1 recorded with CI; EDA findings written to `MEMORY.md`
+**Exit criteria:** [x] split leakage test passes; baseline macro-F1 recorded with CI; EDA findings written to `MEMORY.md`
 
 ---
 
@@ -47,20 +47,20 @@ Legend: `[ ]` todo, `[~]` in progress, `[x]` done.
 
 **Goal:** Beat the baseline with evidence; add aspect-level understanding.
 
-- [x] Training script with config + MLflow logging, seed control (Phase 2A implementation; no training run claimed)
-- [ ] Fine-tune DistilBERT (small subsample first to validate pipeline, then full)
+- [x] Training script with config + MLflow logging, seed control
+- [x] Fine-tune DistilBERT (full run completed; test metrics logged)
 - [ ] Fine-tune RoBERTa (GPU on Colab/Kaggle); export artifacts
-- [ ] Evaluation: macro-F1, per-class metrics, confusion matrix, ECE, bootstrap CIs
+- [x] Evaluation: macro-F1, per-class metrics, confusion matrix, ECE, bootstrap CIs
 - [ ] Error analysis on 100 misclassified examples; categorize failure types
-- [ ] ABSA stage 1: ATE token classifier on SemEval
-- [ ] ABSA stage 2: APC sentence-pair classifier on SemEval
+- [x] ABSA stage 1: ATE token classifier on SemEval
+- [x] ABSA stage 2: APC sentence-pair classifier on SemEval
 - [ ] Run ABSA on Amazon sample; aspect normalization (lemma + embedding clustering)
-- [ ] Model cards for sentiment and ABSA
+- [x] Model cards for sentiment and ABSA
 
-Implementation note: ABSA parsing, configurable training/evaluation code, tests, inference and normalization scaffolding, and documentation are implemented. The SemEval models have not been trained or evaluated; Amazon inference and normalization have not been run. The run-dependent checklist items above remain open.
+Implementation note: DistilBERT and the SemEval ATE/APC models were trained and evaluated; results and run IDs are recorded in `MEMORY.md` and the model cards. The 5-point sentiment improvement target was not met, and the result is documented. RoBERTa training and the 100-example error analysis remain open. Owner-reported Amazon sample inference was timed, but the complete inference-plus-normalization run has not been verified, so that checklist item remains open.
 
 **Deliverables:** trained models, comparison table (baseline vs. DistilBERT vs. RoBERTa), error analysis doc, ABSA results
-**Exit criteria:** best transformer beats baseline by >= 5 macro-F1 pts (or the reason it does not is documented); ABSA metrics reported on SemEval test
+**Exit criteria:** [x] best transformer beats baseline by >= 5 macro-F1 pts (or the reason it does not is documented); ABSA metrics reported on SemEval test
 
 ---
 

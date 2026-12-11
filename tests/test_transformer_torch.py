@@ -6,6 +6,7 @@ torch = pytest.importorskip("torch")
 transformers = pytest.importorskip("transformers")
 
 from cfip.models.transformer import train_transformer  # noqa: E402
+from cfip.utils.seed import set_seed  # noqa: E402
 
 
 def _tiny_components(tmp_path):
@@ -84,6 +85,10 @@ def test_tiny_bert_overfits_and_resume_restores_checkpoint(tmp_path, monkeypatch
     monkeypatch.setenv("MLFLOW_TRACKING_URI", f"sqlite:///{tmp_path / 'mlflow.db'}")
     frame = _frame("train")
     validation = _frame("val")
+    # The model is built before train_transformer calls set_seed, so seed here.
+    # Without this, the random init depends on ambient RNG state left by earlier
+    # tests, and some inits never overfit 32 rows.
+    set_seed(13)
     model, tokenizer = _tiny_components(tmp_path)
     result = train_transformer(
         _config(tmp_path, 100),
@@ -94,6 +99,7 @@ def test_tiny_bert_overfits_and_resume_restores_checkpoint(tmp_path, monkeypatch
         log_to_mlflow=False,
     )
     assert result.best_val_macro_f1 >= 0.95, result.per_epoch_val_metrics
+    set_seed(13)
     resumed_model, resumed_tokenizer = _tiny_components(tmp_path)
     resumed = train_transformer(
         _config(tmp_path, 101),

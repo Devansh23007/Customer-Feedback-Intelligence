@@ -324,7 +324,7 @@ def train(config: dict[str, Any], *, resume: bool = False) -> dict[str, Any]:
         random.setstate(state["python_rng"])
         np.random.set_state(state["numpy_rng"])
         if torch.cuda.is_available() and "cuda_rng" in state:
-            torch.cuda.set_rng_state_all(state["cuda_rng"])
+            torch.cuda.set_rng_state_all([rng_state.cpu() for rng_state in state["cuda_rng"]])
     mlflow = importlib.import_module("mlflow")
     mlflow.set_tracking_uri(config["mlflow"]["tracking_uri"])
     mlflow.set_experiment(config["mlflow"]["experiment"])

@@ -496,12 +496,12 @@ def _load_checkpoint(
     model.load_state_dict(state["model_state"])
     optimizer.load_state_dict(state["optimizer_state"])
     scheduler.load_state_dict(state["scheduler_state"])
-    loader_generator.set_state(state["loader_generator_state"])
+    loader_generator.set_state(state["loader_generator_state"].cpu())
     random.setstate(state["python_rng_state"])
     np.random.set_state(state["numpy_rng_state"])
     torch.set_rng_state(state["torch_rng_state"].cpu())
     if torch.cuda.is_available() and "cuda_rng_state_all" in state:
-        torch.cuda.set_rng_state_all(state["cuda_rng_state_all"])
+        torch.cuda.set_rng_state_all([rng_state.cpu() for rng_state in state["cuda_rng_state_all"]])
     return state
 
 

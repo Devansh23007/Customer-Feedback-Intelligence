@@ -17,11 +17,11 @@
 
 | Field | Value |
 |-------|-------|
-| Current phase | Phase 2B: ABSA implementation complete; training and evaluation pending |
-| Last completed task | ABSA XML preparation, ATE/APC training and evaluation code, inference pipeline, normalization, tests, and docs |
-| Next task | Export SemEval train/val and gold test locally, then run ABSA smoke configs on Colab before full training |
-| Blockers | ABSA model training/evaluation requires a remote GPU; no ABSA training or real-data evaluation was run in this workspace |
-| Last updated | 2026-12-10 |
+| Current phase | Phase 3: NER, topics, and API |
+| Last completed task | Phase 2 sentiment and SemEval ABSA training/evaluation results recorded from saved run outputs and local SQLite MLflow |
+| Next task | Build the brand gazetteer from product metadata and the feature lexicon from ABSA |
+| Blockers | The local workspace is CPU-only. Owner-reported RTX 3050 timing supports the 50,000-review estimate, but that full run is projected rather than measured; Phase 3 GPU timings remain unverified here. |
+| Last updated | 2026-12-11 |
 
 ## 3. Decisions Log
 
@@ -58,8 +58,17 @@ Format: `ID | Date | Decision | Why | Alternatives rejected`
 | D-027 | 2026-12-10 | Train ATE and APC jointly across the laptop and restaurant domains | Use the two annotated SemEval domains in one task model, then report metrics per domain and combined | Separate single-domain models |
 | D-028 | 2026-12-10 | Sample Amazon aspect inference only from eligible TRAIN and VAL rows | Keep the held-out sentiment test split untouched | Sampling from all available splits |
 | D-029 | 2026-12-10 | Set the full SemEval ATE and APC configs to 8 epochs with patience 2 to match the owner's trained runs | Keep config metadata aligned with the reported runs | Retaining the prior 3-epoch/1-patience values |
+| D-030 | 2026-12-10 | Use the existing configurable Amazon TRAIN/VAL input paths with an explicit `amazon_input_format`; default the Colab pipeline to validated slim transformer exports | Avoid uploading the full processed schema while keeping support for local processed Parquet | Requiring source/rating columns in Colab exports |
+| D-031 | 2026-12-10 | Micro-batch ABSA inference with 32 ATE texts and 64 APC pairs by default, sort by encoded length, and restore order | Reduce GPU padding and peak activation memory while preserving result ordering | Forwarding an entire review chunk at once |
+| D-032 | 2026-12-11 | Persist exact span-and-polarity end-to-end test metrics, counts, and sentence-bootstrap confidence intervals in the configured model run output folder | Keep test results available after Colab VM storage is removed | Relying only on transient console output or MLflow |
+| D-033 | 2026-12-11 | Match end-to-end tuples within each sentence row and only then aggregate by domain | Character offsets repeat across unrelated sentences and cannot serve as global keys | Flattening spans into one global set |
+| D-034 | 2026-12-11 | Move all checkpointed Torch RNG byte tensors to CPU before restoring generator or CPU/CUDA RNG state | `torch.load(map_location=device)` can map RNG states to CUDA, while RNG restoration APIs require CPU byte tensors | Passing mapped RNG tensors directly to restore APIs |
+| D-035 | 2026-12-11 | Use exact span plus polarity as the end-to-end ABSA headline and match tuples row by row before aggregation | Span offsets repeat across sentences; 0.596 was caused by cross-sentence collisions and is superseded by corrected F1 0.71316 | Global span-tuple deduplication |
+| D-036 | 2026-12-11 | Treat a 50,000-review Amazon ABSA run as practical on the owner's RTX 3050, with an estimated duration of about 1 h 32 min | Owner-reported 200- and 400-review timings imply 250 resumable chunks; the full run remains a projection | Extrapolating without recording the smaller measured runs |
+| D-037 | 2026-12-11 | Treat the Amazon sample's no-aspect and polarity distribution as a domain-shift quality limitation, not a pipeline bug | The 200-review output contains aspects for 168 reviews and reports the polarity counts below | Assuming every review must yield an aspect |
 Paired bootstrap, DistilBERT vs baseline (seed 42, 1000 resamples, same review IDs). Test (n=41,176): 0.6938 to 0.7200, difference +0.0262, 95% CI [0.0197, 0.0329]. Gold (n=300, human labels): 0.6670 to 0.7781, difference +0.1111, 95% CI [0.0558, 0.1704]. Both exclude zero. The test gain is below the 5-pt PRD target. Gold is a single-annotator, class-balanced sample, so treat the large gold gap as suggestive.
-- ABSA, SemEval-2014 Task 4, test (read once per model; bert-base-uncased, joint laptops+restaurants, single seed). ATE: exact F1 0.8567 (CI 0.8394-0.8737), overlap F1 0.9194; laptops 0.8062, restaurants 0.8854. APC (gold terms, conflict dropped, n=1,758): accuracy 0.8259, macro-F1 0.7686 (CI 0.7460-0.7905); per-class F1 pos 0.908 / neu 0.628 / neg 0.770; laptops acc 0.795, restaurants acc 0.844. Validation: ATE best epoch 6 (exact F1 0.838), APC best epoch 3 (macro-F1 0.702, acc 0.740). Training time on a Colab T4: ATE 423 s, APC 260 s. End-to-end: TBD.
+- ABSA end-to-end headline: exact span plus polarity, row-scoped matching. Corrected test result: 1,758 gold, 1,784 predicted, 1,263 true positives; precision 0.70796, recall 0.71843, F1 0.71316; sentence-bootstrap 95% CI [0.6887, 0.7354]. The earlier F1 0.596 is superseded because global tuple matching collapsed repeated offsets across different sentences.
+- Owner-reported RTX 3050 6GB Amazon ABSA inference timings: 200 reviews in 30.1 s; 400 reviews in 52.2 s total, including about 8 s one-time model load, with 22.1 s per additional 200-review chunk. CPU baseline: 200 reviews in 157 s. A 50,000-review run is projected at about 1 h 32 min across 250 chunks and can resume by chunk; it has not been measured end to end.
 
 ## 4. Environment
 
@@ -93,10 +102,10 @@ Pinned optional groups from `pyproject.toml`: transformers 5.26.0, torch 2.15.0,
 - **EDA:** neutrals have longer mean text (76.31 tokens) than negatives (60.24) and positives (61.97); normalized exact duplicates are 0.23%; 1.37% of cleaned rows have three or fewer tokens. The 25-negative-term screen flags 25.86% of 4/5-star Amazon reviews as candidates for human review; this is a keyword proxy, not verified label disagreement. Near-duplicate estimate was 0/500 at cosine >=0.95 and is sample-limited. See `docs/eda_findings.md`.
 - Gold subset (n=300, single annotator, class-balanced by derived label): rating-derived labels agree with human labels on 76.3% of rows (macro-F1 0.765, 95% CI 0.720-0.808). Per-class F1: neg 0.778, neu 0.657, pos 0.860. Neutral is the least reliable.
 - **Sentiment baseline (Amazon, eligible rows). Val macro-F1**: LogReg C=0.1/1/10 = 0.658/0.668/0.647; LinearSVC C=0.1/1/10 = 0.690/0.666/0.632. Selected: LinearSVC C=0.1 (best C is at the grid edge). Test, evaluated once: macro-F1 0.6938 (95% CI 0.6876-0.7009), accuracy 0.876; majority-class accuracy 0.807. Gold (n=300, single annotator): star-derived labels agree with human labels 76.3% (macro-F1 0.765); disagreement is almost entirely at the neutral boundary.
-- **Transformer export:** not yet generated in this workspace; use `python scripts/export_training_data.py` after confirming the local source data and completed gold CSV are available.
-- **Transformer results:** no DistilBERT or RoBERTa training/evaluation has been run; Results Log remains empty for these models.
+- **Transformer export:** `data/export/{train,val,test}.parquet` and `gold_sentiment.csv` are present locally. The train, validation, and test file hashes match the DistilBERT `run_summary.json`.
+- **Transformer results:** DistilBERT was trained and evaluated; its test metrics, validation selection, and MLflow IDs are in Section 6. The saved run is DistilBERT only; RoBERTa training/evaluation is not recorded.
 - Sentiment, DistilBERT (distilbert-base-uncased, max_length 128, class-weighted CE, lr 2e-5, bs 32, best epoch 2 of 3, early stopping). Val macro-F1 0.7211. Test (read once): macro-F1 0.7200 (95% CI 0.7140-0.7259), accuracy 0.8653, ECE 0.033; per-class F1 neg 0.752 / neu 0.468 / pos 0.941. Gold (n=300, single annotator): macro-F1 0.778 (CI 0.728-0.825), agreement with human labels 77.7% vs 76.3% for star-derived labels. Baseline test macro-F1 0.6938, so the gain is +2.6 pts, below the 5-pt PRD target. Neutral precision is the main weakness (0.355). Ablation on a 20k subsample, 1 epoch: weights on 0.650 vs off 0.605 val macro-F1. Trained on a Colab T4.
-- **ABSA:** parser, split/export, ATE/APC training/evaluation scaffolding, end-to-end pipeline, Amazon sample inference, and normalization code are implemented with synthetic tests. No real SemEval ABSA preparation, model training, test evaluation, or Amazon inference/normalization was run here. ABSA Results Log remains empty.
+- **ABSA:** SemEval preparation, ATE/APC training, official test evaluation, and corrected row-scoped end-to-end evaluation ran using saved artifacts; IDs and metrics are in Section 6. Owner-reported Amazon inference ran for 200- and 400-review samples: 654 aspects came from 168 of 200 reviews, so 16% had no predicted aspect. The reported aspect polarity counts were negative 105, neutral 282, and positive 267. The owner also reports a 32% review-level statistic, but its denominator/definition is not recorded in the output available here. Treat the sample distribution as a domain-shift limitation, not a bug. A complete Amazon inference-plus-normalization run is not verified, so that Phase 2 item remains open.
 
 ## 6. Results Log
 
@@ -104,35 +113,38 @@ Record **real numbers only**. Include run ID so every claim is traceable.
 
 ### Sentiment
 
-| Date | Model | Config | Macro-F1 | Acc | 95% CI | MLflow run ID | Notes |
-|------|-------|--------|----------|-----|--------|---------------|-------|
-| | TF-IDF + LogReg | | | | | | baseline |
-| | DistilBERT | | | | | | |
-| | RoBERTa | | | | | | |
+| Date (SQLite record) | Model | Config | Macro-F1 | Acc | 95% CI | MLflow run ID | Notes |
+|----------------------|-------|--------|----------|-----|--------|---------------|-------|
+| 2026-12-08 | Amazon sentiment baseline | TF-IDF + LinearSVC, C=0.1 | 0.6938 | 0.876 | [0.6876, 0.7009] | `f8c7e20481d844249994f71419d0cbf8` | Test evaluation; newest finished baseline experiment run. |
+| 2026-12-10 | DistilBERT (`distilbert-base-uncased`) | Best epoch 2 of 3 | 0.7200 | 0.8653 | [0.7140, 0.7259] | `b00ef50600be498eb5510cb3cb8f6e75` | Saved training run ID `62a2a344bbc44bb8955f86185535e991`; val macro-F1 0.7211; ECE 0.033; per-class test F1 neg 0.752 / neu 0.468 / pos 0.941; gain +2.6 pts, below the 5-pt target; neutral precision 0.36. |
 
 ### ABSA
 
-| Date | Task | Metric | Value | Run ID |
-|------|------|--------|-------|--------|
-| | ATE | F1 | | |
-| | APC | Acc / Macro-F1 | | |
+| Date (SQLite record) | Task | Metric | Value | Run ID |
+|----------------------|------|--------|-------|--------|
+| 2026-12-10 | ATE | Exact-span P/R/F1; 95% CI | 0.8576 / 0.8557 / 0.8567; [0.8394, 0.8737] | `bb71ae21c14946e2a3c964a654e40a5a` (saved training run `cf132b20beba42acbaeb6ec2e949a30e`) |
+| 2026-12-10 | ATE | Overlap F1; laptops / restaurants exact F1 | 0.9194; 0.8062 / 0.8854 | `bb71ae21c14946e2a3c964a654e40a5a` |
+| 2026-12-10 | APC | Accuracy / macro-F1; 95% CI | 0.8259 / 0.7686; [0.7460, 0.7905] | `b389e1150da7402b96a04a6cff109c3b` (saved training run `16c2491feab24349a706901126fe1975`) |
+| 2026-12-10 | APC | Test n; domain accuracy; per-class F1 | 1,758, 30 conflicts dropped; laptops 0.795 / restaurants 0.844; pos 0.908 / neu 0.628 / neg 0.770 | `b389e1150da7402b96a04a6cff109c3b` |
+| 2026-12-11 | End-to-end exact span + polarity | Gold / predicted / TP; P/R/F1; sentence-bootstrap 95% CI | 1,758 / 1,784 / 1,263; 0.70796 / 0.71843 / 0.71316; [0.6887, 0.7354] | `ed5a85d958e04fbf9ce9b0f8d92b7f55` |
+| 2026-12-11 | End-to-end exact span + polarity | Sentences; laptops / restaurants F1 | 1,600; 0.6427 / 0.7530 | `ed5a85d958e04fbf9ce9b0f8d92b7f55` |
 
 ### NER (gold test)
 
-| Date | Model | PRODUCT F1 | BRAND F1 | FEATURE F1 | Overall F1 | Run ID |
-|------|-------|-----------|----------|-----------|-----------|--------|
-| | Ruler only | | | | | |
-| | Trained spaCy | | | | | |
+No completed NER evaluation runs.
 
 ### Topics
 
-| Date | Config | #Topics | c_v | Notes |
-|------|--------|---------|-----|-------|
+No completed topic-model runs.
 
 ### Serving
 
-| Date | Model | p50 ms | p95 ms | Memory MB | Hardware |
-|------|-------|--------|--------|-----------|----------|
+| Date | Workload | Measured or projected time | Hardware | MLflow run ID / source |
+|------|----------|----------------------------|----------|------------------------|
+| unknown | Amazon ABSA inference, 200 reviews | 30.1 s total | RTX 3050 6GB | unknown; timing not recorded in `mlflow.db` or saved run summaries; owner-reported |
+| unknown | Amazon ABSA inference, 400 reviews | 52.2 s total; about 8 s initial model load and 22.1 s per additional 200-review chunk | RTX 3050 6GB | unknown; timing not recorded in `mlflow.db` or saved run summaries; owner-reported |
+| unknown | Amazon ABSA CPU baseline, 200 reviews | 157 s total | CPU | unknown; timing not recorded in `mlflow.db` or saved run summaries; owner-reported |
+| unknown | Amazon ABSA inference, 50,000 reviews | about 1 h 32 min projected; 250 resumable chunks | RTX 3050 6GB | unknown; projection from owner-reported measurements, not a completed run |
 
 ## 7. Lessons Learned and Gotchas
 
@@ -146,8 +158,17 @@ Append as you go. Examples of the kind of entry to write:
 - `2026-12-09`: Phase 2A verification in the repository Python 3.11.9 venv: `ruff check .` passed; `ruff format --check .` reported 67 files already formatted; `mypy src` passed on 30 source files (with the existing unused-optional-override note); `pytest -q` reported 56 passed and one upstream MLflow/SQLAlchemy deprecation warning. No dependency install or network command was run.
 - `2026-12-10`: Phase 2B synthetic-only verification in the repository Python 3.11.9 venv: Ruff passed; format check reported 80 files already formatted; mypy passed on 35 source files (with the existing unused-optional-override note); pytest reported 68 passed and one upstream MLflow/SQLAlchemy deprecation warning. No ABSA training, real SemEval preparation/evaluation, Amazon inference, network command, or dependency installation was run.
 - `2026-12-10`: Added required MLflow settings to the ABSA pipeline config and routed pipeline MLflow reads through the shared required-key helper; full ATE/APC configs now use 8 epochs and patience 2 per owner-reported trained settings. The CLI config contract test covers every active CLI YAML and classifies placeholder YAMLs; offline checks: Ruff passed, format check reported 81 files already formatted, mypy passed on 35 source files (existing unused-override note), and pytest reported 82 passed with one upstream MLflow/SQLAlchemy deprecation warning. No network or training command was run.
+- `2026-12-10`: Amazon ABSA inference now accepts validated slim TRAIN/VAL exports as well as the full processed schema; config defaults point at `data/export/train.parquet` and `val.parquet`. Added tests that load those columns and prove the application path does not need a TEST file. No real Amazon inference or network access was run.
+- `2026-12-10`: Amazon export-input verification in the repository venv: Ruff passed, format check reported 81 files already formatted, mypy passed on 35 source files (existing unused-override note), and pytest reported 84 passed with one upstream MLflow/SQLAlchemy deprecation warning. No network access or inference run was used.
+- `2026-12-10`: Added configurable ATE/APC inference micro-batches with length sorting, original-order restoration, and `torch.inference_mode()` for both forwards. Tiny random-BERT outputs matched for batch sizes 1 and 7 within 1e-6; both forward hooks confirmed inference mode. Offline checks: Ruff passed, format check reported 81 files already formatted, mypy passed on 35 source files (existing unused-override note), and pytest reported 85 passed with one upstream MLflow/SQLAlchemy deprecation warning. No network or GPU inference was run.
+- `2026-12-11`: End-to-end SemEval TEST evaluation now logs precision/recall/F1, writes counts and sentence-bootstrap confidence intervals to `metrics_test.json`, and reports point metrics in the console; `model_run_output_dir` can point to persistent Drive. The stub-pipeline test passed. Full offline checks: `ruff check .` passed; `ruff format --check .` found the unrelated existing formatting issue in `scripts/inspect_aspects.py`; mypy passed on 35 source files (unused optional-override note); pytest had 83 passed and 3 BERT tests failed because installed torchvision raises `RuntimeError: operator torchvision::nms does not exist` during Transformers import. No network command was run.
+- `2026-12-11`: Investigated the 1,246 combined gold count. Raw/local prepared test data has 1,788 kept terms (654 laptops, 1,134 restaurants), including 30 conflicts (16/14), leaving 1,758. There are 1,600 test sentences (800 per domain), no raw sentence-ID overlap, and parser IDs are domain-prefixed. A global set of `(start,end,polarity)` has exactly 1,246 unique tuples, collapsing 512 cross-sentence repeats; matching must be row-scoped. Added a two-domain colliding-ID regression test and per-domain count/sentence logging. A real local model rerun was blocked by the installed torchvision/Transformers import error; no network was used.
+- `2026-12-11`: Fixed resume checkpoint restoration to move DataLoader, Torch CPU, and saved CUDA RNG tensors back to CPU before calling RNG restore APIs; ATE/APC resume paths already moved the CPU RNG state but now also normalize CUDA RNG states. Added a CPU regression test simulating device-mapped RNG state. The existing tiny-BERT resume test runs on whichever device PyTorch selects, including CUDA when available.
+- `2026-12-11`: Checkpoint fix verification: `ruff check .` passed; `ruff format --check .` reported 84 files already formatted; `mypy src` passed on 35 files with the existing unused-override note; the new CPU RNG regression passed. Full `pytest -q` reported 87 passed and one failure: the tiny-BERT integration test stopped before resume because its overfit score was 0.569 against the 0.95 threshold. The isolated test reproduced the same failure. No network or installs were used.
+- `2026-12-11`: `test_tiny_bert_overfits_and_resume_restores_checkpoint` failed only in the full suite (87 passed, 1 failed), but passed alone. Cause: the test builds the tiny model before `train_transformer` calls `set_seed`, so model init came from whatever global Torch RNG state earlier tests left behind. With no seed before init the run reached only 0.569 val macro-F1 after 100 epochs; with `set_seed(13)` before init it reaches 1.0. Probe over seeds 13, 42, 0, 1 all reached 1.0. Fix: the test now calls `set_seed(13)` before both tiny-model constructions. Full suite then reported 88 passed; ruff check, ruff format check (84 files) and mypy (35 files) passed.
 - `2026-12-07`: Phase 1A synthetic tests cover cleaning, label mapping, canonical schema validation, group leakage, ratios, determinism, and manifest hashing. The dataset loader fallback contracts are in `docs/data_ingestion.md`.
 - `2026-12-07`: Phase 1A verification in the repository Python 3.11.9 venv: Ruff check and format check passed; mypy passed with an unused-override note; pytest reported 31 passed and one upstream MLflow/SQLAlchemy deprecation warning. All three module `--help` commands, all six config YAML parses/SQLite URI checks, docker-compose YAML parsing, and PowerShell syntax parsing passed.
+- `2026-12-11`: Synced Phase 1/2 completion, current Phase 3 handoff, model cards, and results tables to the newest FINISHED SQLite MLflow runs and saved summaries. The 200/400-review RTX 3050 timings were supplied by the owner and are not logged in local MLflow; the 50,000-review duration remains a projection. Removed the NUL-corrupted README tail. Documentation-only verification: `ruff check .` passed; `ruff format --check .` reported 86 files already formatted; `mypy src` passed on 35 source files (existing unused-override note); `pytest -q` reported 88 passed and one upstream MLflow/SQLAlchemy deprecation warning. No network or code/config/test changes.
 
 ## 8. Open Questions
 

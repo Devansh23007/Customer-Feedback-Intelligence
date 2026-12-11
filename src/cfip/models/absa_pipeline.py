@@ -5,9 +5,11 @@ from __future__ import annotations
 import argparse
 import json
 import logging
+import sys
 from pathlib import Path
 from typing import Any
 
+import numpy as np
 import pandas as pd
 
 from cfip.models.absa_apc import match_aspect_predictions
@@ -27,6 +29,8 @@ class ABSAPipeline:
         *,
         ate_max_length: int,
         apc_max_length: int,
+        ate_batch_size: int,
+        apc_batch_size: int,
     ) -> None:
         import torch
         import transformers
@@ -57,6 +61,10 @@ class ABSAPipeline:
         )
         self.max_length = ate_max_length
         self.apc_max_length = apc_max_length
+        if ate_batch_size < 1 or apc_batch_size < 1:
+            raise ValueError("Inference batch sizes must be positive")
+        self.ate_batch_size = ate_batch_size
+        self.apc_batch_size = apc_batch_size
         id2label = self.apc_model.config.id2label
         self.polarity_labels = [
             str(id2label[index] if index in id2label else id2label[str(index)])
@@ -97,13 +105,25 @@ class ABSAPipeline:
             )
             word_spans_by_text.append(word_spans)
             first_indices_by_text.append(first_indices)
-        ate_batch = self.ate_tokenizer.pad(encoded_rows, padding=True, return_tensors="pt")
-        ate_inputs = {key: value.to(self.device) for key, value in ate_batch.items()}
-        with self.torch.no_grad():
-            token_predictions = self.ate_model(**ate_inputs).logits.argmax(dim=-1).cpu().tolist()
+        ate_order = sorted(
+            range(len(texts)), key=lambda index: len(encoded_rows[index]["input_ids"])
+        )
+        token_predictions: list[list[int] | None] = [None] * len(texts)
+        for start in range(0, len(ate_order), self.ate_batch_size):
+            indices = ate_order[start : start + self.ate_batch_size]
+            ate_batch = self.ate_tokenizer.pad(
+                [encoded_rows[index] for index in indices], padding=True, return_tensors="pt"
+            )
+            ate_inputs = {key: value.to(self.device) for key, value in ate_batch.items()}
+            with self.torch.inference_mode():
+                batch_tags = self.ate_model(**ate_inputs).logits.argmax(dim=-1).cpu().tolist()
+            for index, tags in zip(indices, batch_tags, strict=True):
+                token_predictions[index] = tags
         extracted: list[list[dict[str, Any]]] = []
         pairs: list[tuple[int, dict[str, Any]]] = []
         for row_index, tags in enumerate(token_predictions):
+            if tags is None:
+                raise RuntimeError(f"ATE did not return predictions for input row {row_index}")
             word_tags = [tags[index] for index in first_indices_by_text[row_index]]
             spans = decode_bio_spans(word_tags, word_spans_by_text[row_index])
             aspects = []
@@ -121,16 +141,32 @@ class ABSAPipeline:
             aspects_text,
             truncation=True,
             max_length=self.apc_max_length,
-            padding=True,
-            return_tensors="pt",
         )
-        apc_inputs = {key: value.to(self.device) for key, value in apc_encoded.items()}
-        with self.torch.no_grad():
-            probabilities = (
-                self.torch.softmax(self.apc_model(**apc_inputs).logits, dim=-1).cpu().tolist()
+        apc_features = [
+            {key: apc_encoded[key][index] for key in apc_encoded} for index in range(len(pairs))
+        ]
+        apc_order = sorted(
+            range(len(pairs)), key=lambda index: len(apc_features[index]["input_ids"])
+        )
+        pair_probabilities: list[list[float] | None] = [None] * len(pairs)
+        for start in range(0, len(apc_order), self.apc_batch_size):
+            indices = apc_order[start : start + self.apc_batch_size]
+            apc_batch = self.apc_tokenizer.pad(
+                [apc_features[index] for index in indices], padding=True, return_tensors="pt"
             )
+            apc_inputs = {key: value.to(self.device) for key, value in apc_batch.items()}
+            with self.torch.inference_mode():
+                batch_probabilities = (
+                    self.torch.softmax(self.apc_model(**apc_inputs).logits, dim=-1).cpu().tolist()
+                )
+            for index, values in zip(indices, batch_probabilities, strict=True):
+                pair_probabilities[index] = [float(value) for value in values]
         results: list[list[dict[str, Any]]] = [[] for _text in texts]
-        for (row_index, aspect), values in zip(pairs, probabilities, strict=True):
+        for pair_index, ((row_index, aspect), values) in enumerate(
+            zip(pairs, pair_probabilities, strict=True)
+        ):
+            if values is None:
+                raise RuntimeError(f"APC did not return predictions for aspect pair {pair_index}")
             class_index = max(range(len(values)), key=values.__getitem__)
             results[row_index].append(
                 {
@@ -143,14 +179,21 @@ class ABSAPipeline:
 
 
 def evaluate_end_to_end(
-    pipeline: ABSAPipeline, test_path: str | Path, *, output_dir: str | Path
+    pipeline: ABSAPipeline,
+    test_path: str | Path,
+    *,
+    output_dir: str | Path,
+    bootstrap_resamples: int,
+    seed: int,
+    confidence_level: float,
 ) -> dict[str, Any]:
-    """Evaluate exact (term span AND polarity) tuples on official SemEval TEST."""
+    """Evaluate exact aspect-polarity tuples and persist point estimates and bootstrap CIs."""
     rows = pd.read_parquet(test_path).to_dict(orient="records")
-    all_gold: list[dict[str, Any]] = []
-    all_predicted: list[dict[str, Any]] = []
-    per_domain: dict[str, list[dict[str, Any]]] = {}
-    per_domain_pred: dict[str, list[dict[str, Any]]] = {}
+    if not rows:
+        raise ValueError("Cannot evaluate end-to-end metrics on an empty test split")
+    gold_by_sentence: list[list[dict[str, Any]]] = []
+    predicted_by_sentence: list[list[dict[str, Any]]] = []
+    domains: list[str] = []
     for start in range(0, len(rows), 32):
         batch = rows[start : start + 32]
         predictions = pipeline.predict_batch([str(row["text"]) for row in batch])
@@ -171,28 +214,137 @@ def evaluate_end_to_end(
                 for term in predicted
                 if "conflict" in pipeline.polarity_labels or term["polarity"] != "conflict"
             ]
-            all_gold.extend(gold)
-            all_predicted.extend(predicted)
-            domain = str(row["domain"])
-            per_domain.setdefault(domain, []).extend(gold)
-            per_domain_pred.setdefault(domain, []).extend(predicted)
+            gold_by_sentence.append(gold)
+            predicted_by_sentence.append(predicted)
+            domains.append(str(row["domain"]))
+
+    def evaluate_rows(indices: list[int]) -> dict[str, Any]:
+        gold_rows = [gold_by_sentence[index] for index in indices]
+        predicted_rows = [predicted_by_sentence[index] for index in indices]
+        point: dict[str, Any] = _aggregate_tuple_metrics(gold_rows, predicted_rows)
+        point["sentences_evaluated"] = len(indices)
+        point["bootstrap_ci"] = _bootstrap_tuple_metrics_ci(
+            gold_rows,
+            predicted_rows,
+            resamples=bootstrap_resamples,
+            seed=seed,
+            confidence_level=confidence_level,
+        )
+        return point
+
+    all_indices = list(range(len(rows)))
+    per_domain_indices = {
+        domain: [index for index, row_domain in enumerate(domains) if row_domain == domain]
+        for domain in sorted(set(domains))
+    }
     metrics: dict[str, Any] = {
         "note": (
             "A pair is correct only when the character span and polarity both match exactly; "
             "stricter than ATE and APC evaluated separately."
         ),
-        "combined": match_aspect_predictions(all_gold, all_predicted),
+        "bootstrap": {
+            "resamples": bootstrap_resamples,
+            "seed": seed,
+            "confidence_level": confidence_level,
+        },
+        "combined": evaluate_rows(all_indices),
         "per_domain": {
-            domain: match_aspect_predictions(per_domain[domain], per_domain_pred[domain])
-            for domain in sorted(per_domain)
+            domain: evaluate_rows(indices) for domain, indices in per_domain_indices.items()
         },
     }
     destination = Path(output_dir)
     destination.mkdir(parents=True, exist_ok=True)
-    (destination / "end_to_end_metrics_test.json").write_text(
-        json.dumps(metrics, indent=2), encoding="utf-8"
-    )
+    serialized = json.dumps(metrics, indent=2)
+    (destination / "metrics_test.json").write_text(serialized, encoding="utf-8")
+    (destination / "end_to_end_metrics_test.json").write_text(serialized, encoding="utf-8")
+    _log_tuple_metrics("combined", metrics["combined"])
+    for domain, domain_metrics in metrics["per_domain"].items():
+        _log_tuple_metrics(domain, domain_metrics)
     return metrics
+
+
+def _log_tuple_metrics(name: str, metrics: dict[str, Any]) -> None:
+    """Log counts, point metrics, and bootstrap intervals for one result group."""
+    confidence = metrics["bootstrap_ci"]
+    LOGGER.info(
+        "%s exact span and polarity: sentences=%d gold=%d predicted=%d TP=%d | "
+        "P=%.4f [%.4f, %.4f] R=%.4f [%.4f, %.4f] F1=%.4f [%.4f, %.4f]",
+        name,
+        metrics["sentences_evaluated"],
+        metrics["gold"],
+        metrics["predicted"],
+        metrics["true_positive"],
+        metrics["precision"],
+        confidence["precision"]["lower"],
+        confidence["precision"]["upper"],
+        metrics["recall"],
+        confidence["recall"]["lower"],
+        confidence["recall"]["upper"],
+        metrics["f1"],
+        confidence["f1"]["lower"],
+        confidence["f1"]["upper"],
+    )
+
+
+def _aggregate_tuple_metrics(
+    gold_by_sentence: list[list[dict[str, Any]]],
+    predicted_by_sentence: list[list[dict[str, Any]]],
+) -> dict[str, int | float]:
+    """Aggregate exact tuple counts per sentence so equal offsets do not cross-match."""
+    if len(gold_by_sentence) != len(predicted_by_sentence) or not gold_by_sentence:
+        raise ValueError("Gold and predicted sentence rows must be aligned and non-empty")
+    true_positive = 0
+    gold_count = 0
+    predicted_count = 0
+    for gold, predicted in zip(gold_by_sentence, predicted_by_sentence, strict=True):
+        row_metrics = match_aspect_predictions(gold, predicted)
+        true_positive += int(row_metrics["true_positive"])
+        gold_count += len(gold)
+        predicted_count += len(predicted)
+    precision = true_positive / predicted_count if predicted_count else 0.0
+    recall = true_positive / gold_count if gold_count else 0.0
+    return {
+        "true_positive": true_positive,
+        "predicted": predicted_count,
+        "gold": gold_count,
+        "precision": precision,
+        "recall": recall,
+        "f1": 2 * precision * recall / (precision + recall) if precision + recall else 0.0,
+    }
+
+
+def _bootstrap_tuple_metrics_ci(
+    gold_by_sentence: list[list[dict[str, Any]]],
+    predicted_by_sentence: list[list[dict[str, Any]]],
+    *,
+    resamples: int,
+    seed: int,
+    confidence_level: float,
+) -> dict[str, dict[str, float]]:
+    """Bootstrap sentence rows for precision, recall, and F1 percentile intervals."""
+    if (
+        len(gold_by_sentence) != len(predicted_by_sentence)
+        or not gold_by_sentence
+        or resamples < 1
+        or not 0 < confidence_level < 1
+    ):
+        raise ValueError("Bootstrap inputs must be aligned and confidence settings valid")
+    rng = np.random.default_rng(seed)
+    scores: dict[str, list[float]] = {name: [] for name in ("precision", "recall", "f1")}
+    for sample in rng.integers(0, len(gold_by_sentence), size=(resamples, len(gold_by_sentence))):
+        sampled_gold = [gold_by_sentence[int(index)] for index in sample]
+        sampled_predicted = [predicted_by_sentence[int(index)] for index in sample]
+        metrics = _aggregate_tuple_metrics(sampled_gold, sampled_predicted)
+        for name in scores:
+            scores[name].append(float(metrics[name]))
+    alpha = (1 - confidence_level) / 2
+    return {
+        name: {
+            "lower": float(np.quantile(values, alpha)),
+            "upper": float(np.quantile(values, 1 - alpha)),
+        }
+        for name, values in scores.items()
+    }
 
 
 def main() -> None:
@@ -206,15 +358,22 @@ def main() -> None:
     from cfip.models.transformer import apply_overrides
 
     config = apply_overrides(load_yaml(args.config), args.override)
-    logging.basicConfig(level=logging.INFO, format="%(message)s")
+    logging.basicConfig(level=logging.INFO, format="%(message)s", stream=sys.stdout)
     pipeline = ABSAPipeline(
         config["ate_model_dir"],
         config["apc_model_dir"],
         ate_max_length=int(config["ate_max_length"]),
         apc_max_length=int(config["apc_max_length"]),
+        ate_batch_size=int(config["inference"]["ate_batch_size"]),
+        apc_batch_size=int(config["inference"]["apc_batch_size"]),
     )
     metrics = evaluate_end_to_end(
-        pipeline, config["data"]["test_path"], output_dir=config["output_dir"]
+        pipeline,
+        config["data"]["test_path"],
+        output_dir=config["model_run_output_dir"],
+        bootstrap_resamples=int(config["evaluation"]["bootstrap_resamples"]),
+        seed=int(config["seed"]),
+        confidence_level=float(config["evaluation"]["confidence_level"]),
     )
     import mlflow
 
@@ -235,7 +394,10 @@ def main() -> None:
                 if isinstance(value, (int, float))
             }
         )
-        mlflow.log_artifact(str(Path(config["output_dir"]) / "end_to_end_metrics_test.json"))
+        mlflow.log_artifact(str(Path(config["model_run_output_dir"]) / "metrics_test.json"))
+        mlflow.log_artifact(
+            str(Path(config["model_run_output_dir"]) / "end_to_end_metrics_test.json")
+        )
         mlflow.set_tags({"phase": "2B", "evaluation": "end-to-end-test"})
 
 

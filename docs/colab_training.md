@@ -148,8 +148,14 @@ official gold test split only after model selection:
 ```bash
 !python -m cfip.models.absa_ate --config configs/absa_ate.yaml --override output_dir=/content/drive/MyDrive/cfip/runs/ate --eval-test
 !python -m cfip.models.absa_apc --config configs/absa_apc.yaml --override output_dir=/content/drive/MyDrive/cfip/runs/apc --eval-test
-!python -m cfip.models.absa_pipeline --config configs/absa_pipeline.yaml --override ate_model_dir=/content/drive/MyDrive/cfip/runs/ate/best_model --override apc_model_dir=/content/drive/MyDrive/cfip/runs/apc/best_model --eval-test
+!python -m cfip.models.absa_pipeline --config configs/absa_pipeline.yaml --override ate_model_dir=/content/drive/MyDrive/cfip/runs/ate/best_model --override apc_model_dir=/content/drive/MyDrive/cfip/runs/apc/best_model --override model_run_output_dir=/content/drive/MyDrive/cfip/runs/absa-end-to-end --eval-test
 ```
+
+The end-to-end test command prints sentence counts, gold/predicted/true-positive
+counts, and exact-span-and-polarity precision, recall, and F1 for the combined
+test set and each domain. It writes the same report, including sentence-bootstrap
+95% CIs, to `metrics_test.json` in `model_run_output_dir`. Point this config
+value at mounted Drive so the report persists when the Colab VM is deleted.
 
 Create a lean tar.gz containing run artifacts but excluding per-epoch
 checkpoints. List entries, count them, and check that no checkpoint paths are
@@ -179,9 +185,27 @@ python scripts/apply_absa_to_amazon.py --config configs/absa_pipeline.yaml
 python -m cfip.features.aspect_normalize --config configs/aspect_normalization.yaml
 ```
 
-Amazon sampling reads configured TRAIN and VAL inputs only. It writes
-resumable chunk files before assembling `data/insights/aspects_raw.parquet`
-and creates a manual `human_ok` sample CSV. Aspect normalization uses
+The pipeline config defaults Amazon inputs to the slim
+`data/export/train.parquet` and `data/export/val.parquet` exports. These must
+contain `review_id`, `category`, `text`, `label`, and `split`; set
+`data.amazon_input_format: processed` to use the full processed schema instead.
+On Colab, use the saved model directories and configured sample/chunk/output
+values explicitly:
+
+```bash
+!python scripts/apply_absa_to_amazon.py --config configs/absa_pipeline.yaml --override ate_model_dir=/content/cfip/models/absa/ate/best_model --override apc_model_dir=/content/cfip/models/absa/apc/best_model --override data.amazon_sample_size=50000 --override data.amazon_chunk_size=500 --override data.amazon_output_path=/content/cfip/data/insights/aspects_raw.parquet
+```
+
+This command reads only the configured TRAIN and VAL files, never TEST. It
+writes resumable chunk files under
+`data/insights/.aspects_raw_chunks/`, assembles
+`data/insights/aspects_raw.parquet`, and creates a manual `human_ok` sample
+CSV. `inference.ate_batch_size` (32 texts) and
+`inference.apc_batch_size` (64 sentence/aspect pairs) control GPU
+micro-batches; both stages sort by encoded length and restore input order.
+After a disconnect, rerun the same command with the same input/model files
+and settings; completed chunks are skipped and missing chunks are processed.
+Aspect normalization uses
 `en_core_web_sm` when available; otherwise it logs that lemmatization was
 skipped. Training and inference timing is unmeasured; benchmark the smoke
 configs on the selected accelerator first.
