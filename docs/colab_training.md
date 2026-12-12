@@ -207,5 +207,5 @@ After a disconnect, rerun the same command with the same input/model files
 and settings; completed chunks are skipped and missing chunks are processed.
 Aspect normalization uses
 `en_core_web_sm` when available; otherwise it logs that lemmatization was
-skipped. Training and inference timing is unmeasured; benchmark the smoke
-configs on the selected accelerator first.
+skipped. Training and inference timing on a Colab T4 is unmeasured; benchmark
+the smoke configs on the selected T4 before planning a full run.

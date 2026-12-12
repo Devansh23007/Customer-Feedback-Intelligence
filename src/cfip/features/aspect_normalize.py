@@ -87,7 +87,12 @@ def normalize_frame(
     missing = required.difference(frame.columns)
     if missing:
         raise ValueError(f"Aspect input missing columns: {', '.join(sorted(missing))}")
-    result = frame.copy()
+    result = (
+        frame.sort_values("confidence", ascending=False, kind="stable")
+        .drop_duplicates(["review_id", "term"], keep="first")
+        .reset_index(drop=True)
+        .copy()
+    )
     result["normalized_term"] = (
         result["term"].astype(str).map(lambda value: normalize_term(value, nlp=nlp))
     )

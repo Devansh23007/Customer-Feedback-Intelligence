@@ -28,3 +28,22 @@ def test_normalize_terms_and_cluster_without_model_download():
     normalized, clusters = normalize_frame(frame, embedder=StubEmbedder(), distance_threshold=0.1)
     assert normalized["canonical_aspect"].tolist() == ["battery", "battery", "screen"]
     assert clusters.set_index("canonical_aspect").loc["battery", "counts"] == 2
+
+
+def test_normalize_frame_deduplicates_review_term_and_keeps_highest_confidence():
+    frame = pd.DataFrame(
+        {
+            "review_id": ["1", "1", "2"],
+            "category": ["Electronics"] * 3,
+            "term": ["battery", "battery", "screen"],
+            "polarity": ["neg", "pos", "pos"],
+            "confidence": [0.4, 0.9, 0.8],
+        }
+    )
+
+    normalized, _ = normalize_frame(frame, embedder=StubEmbedder(), distance_threshold=0.1)
+
+    assert len(normalized) == 2
+    kept_battery = normalized.loc[normalized["review_id"].eq("1")].iloc[0]
+    assert kept_battery["confidence"] == 0.9
+    assert kept_battery["polarity"] == "pos"

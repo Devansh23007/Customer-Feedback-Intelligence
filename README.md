@@ -5,3 +5,7 @@ An NLP platform that turns reviews into sentiment, aspects, entities, and compla
 ## Quickstart
 
 Placeholder: Python 3.11 setup and project commands will be documented here.
+
+The 300-review gold subset was sampled from the test partition, so gold and
+test metrics are not independent. No model or hyperparameter decision used
+either gold or test metrics.

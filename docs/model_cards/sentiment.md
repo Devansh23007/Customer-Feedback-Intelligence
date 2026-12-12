@@ -16,6 +16,7 @@
 - Label mapping: ratings 1–2 negative, 3 neutral, and 4–5 positive.
 - Test set: 41,176 reviews, as recorded in the saved test metrics. Validation support totals 40,978 reviews in the saved run summary. Training row count: unknown; not recorded in the saved run summary or MLflow metrics.
 - Split manifest SHA-256: `2d9cb67a8abeaf35cbc4ea0c96434c5d0f3d4316cd59411e4d33796bfa3621b0`.
+- The 300-review gold subset was sampled from the test partition, so gold and test metrics are not independent. No model or hyperparameter decision used either gold or test metrics.
 - Dataset license and redistribution terms: unknown; not recorded in the run outputs or MLflow.
 
 ## Evaluation
