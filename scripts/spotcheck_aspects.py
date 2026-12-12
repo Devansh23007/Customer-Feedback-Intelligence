@@ -16,6 +16,7 @@ from typing import Any
 import pandas as pd
 import yaml
 
+from cfip.utils.io import write_csv_atomic
 from cfip.utils.seed import set_seed
 
 
@@ -177,7 +178,7 @@ def main(argv: list[str] | None = None) -> None:
     if args.mode == "hard-cases":
         out_path = hardcases_output_path(out_path)
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    result.to_csv(out_path, index=False, encoding="utf-8")
+    write_csv_atomic(result, out_path, index=False, encoding="utf-8")
     print(f"wrote {len(result)} {args.mode} review rows to {out_path}")
 
 

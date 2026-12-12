@@ -14,6 +14,7 @@ import pandas as pd
 
 from cfip.models.absa_pipeline import ABSAPipeline
 from cfip.utils.config import add_config_arguments, load_yaml
+from cfip.utils.io import write_csv_atomic, write_parquet_atomic
 from cfip.utils.seed import set_seed
 
 LOGGER = logging.getLogger(__name__)
@@ -121,11 +122,11 @@ def apply_to_sample(
                         "confidence": float(aspect["confidence"]),
                     }
                 )
-        temp_path = chunk_path.with_suffix(".tmp.parquet")
-        pd.DataFrame(
-            rows, columns=["review_id", "category", "term", "polarity", "confidence"]
-        ).to_parquet(temp_path, index=False)
-        temp_path.replace(chunk_path)
+        write_parquet_atomic(
+            pd.DataFrame(rows, columns=["review_id", "category", "term", "polarity", "confidence"]),
+            chunk_path,
+            index=False,
+        )
         LOGGER.info("Completed chunk %d (%d reviews)", chunk_index + 1, len(chunk))
     expected_chunks = len(range(0, len(sample), chunk_size))
     chunk_paths = sorted(chunks_dir.glob("part-*.parquet"))
@@ -133,17 +134,17 @@ def apply_to_sample(
         raise RuntimeError("Some aspect chunks are missing; rerun to resume remaining chunks")
     aspects = pd.concat([pd.read_parquet(path) for path in chunk_paths], ignore_index=True)
     output_path.parent.mkdir(parents=True, exist_ok=True)
-    temp_output = output_path.with_suffix(".tmp.parquet")
-    aspects.to_parquet(temp_output, index=False)
-    temp_output.replace(output_path)
+    write_parquet_atomic(aspects, output_path, index=False)
     review_text = sample[["review_id", "text"]]
     quality = aspects.merge(review_text, on="review_id", how="left")
     quality = quality.sample(n=min(100, len(quality)), random_state=int(config["seed"]))
     quality["human_ok"] = ""
     quality_path = Path(config["data"]["amazon_quality_path"])
     quality_path.parent.mkdir(parents=True, exist_ok=True)
-    quality[["review_id", "text", "category", "term", "polarity", "confidence", "human_ok"]].to_csv(
-        quality_path, index=False
+    write_csv_atomic(
+        quality[["review_id", "text", "category", "term", "polarity", "confidence", "human_ok"]],
+        quality_path,
+        index=False,
     )
     return aspects
 

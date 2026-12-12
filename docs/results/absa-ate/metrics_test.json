@@ -1,0 +1,65 @@
+{
+  "combined": {
+    "exact_precision": 0.8576233183856502,
+    "exact_recall": 0.8557046979865772,
+    "exact_f1": 0.8566629339305712,
+    "exact_true_positive": 1530,
+    "exact_predicted": 1784,
+    "exact_gold": 1788,
+    "overlap_precision": 0.9204035874439462,
+    "overlap_recall": 0.9183445190156599,
+    "overlap_f1": 0.9193729003359462,
+    "overlap_true_positive": 1642,
+    "overlap_predicted": 1784,
+    "overlap_gold": 1788,
+    "seqeval_entity_precision": 0.8372346216657593,
+    "seqeval_entity_recall": 0.860178970917226,
+    "seqeval_entity_f1": 0.848551724137931,
+    "exact_f1_ci": [
+      0.839374633731833,
+      0.873651818255646
+    ]
+  },
+  "laptops": {
+    "exact_precision": 0.8143525741029641,
+    "exact_recall": 0.7981651376146789,
+    "exact_f1": 0.8061776061776061,
+    "exact_true_positive": 522,
+    "exact_predicted": 641,
+    "exact_gold": 654,
+    "overlap_precision": 0.9017160686427457,
+    "overlap_recall": 0.8837920489296636,
+    "overlap_f1": 0.8926640926640926,
+    "overlap_true_positive": 578,
+    "overlap_predicted": 641,
+    "overlap_gold": 654,
+    "seqeval_entity_precision": 0.7921686746987951,
+    "seqeval_entity_recall": 0.8042813455657493,
+    "seqeval_entity_f1": 0.7981790591805766,
+    "exact_f1_ci": [
+      0.774215240789877,
+      0.8357370209471376
+    ]
+  },
+  "restaurants": {
+    "exact_precision": 0.8818897637795275,
+    "exact_recall": 0.8888888888888888,
+    "exact_f1": 0.8853754940711462,
+    "exact_true_positive": 1008,
+    "exact_predicted": 1143,
+    "exact_gold": 1134,
+    "overlap_precision": 0.9308836395450568,
+    "overlap_recall": 0.9382716049382716,
+    "overlap_f1": 0.9345630215195432,
+    "overlap_true_positive": 1064,
+    "overlap_predicted": 1143,
+    "overlap_gold": 1134,
+    "seqeval_entity_precision": 0.8627450980392157,
+    "seqeval_entity_recall": 0.892416225749559,
+    "seqeval_entity_f1": 0.8773298656263547,
+    "exact_f1_ci": [
+      0.8668393961292487,
+      0.9038166564803107
+    ]
+  }
+}

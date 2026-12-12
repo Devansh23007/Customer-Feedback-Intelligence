@@ -18,6 +18,7 @@ import numpy as np
 import pandas as pd
 
 from cfip.utils.config import add_config_arguments, load_yaml
+from cfip.utils.io import write_parquet_atomic
 from cfip.utils.seed import set_seed
 
 LOGGER = logging.getLogger(__name__)
@@ -633,7 +634,9 @@ def _evaluate_test(config: dict[str, Any]) -> dict[str, Any]:
         )
     output_dir = Path(config["output_dir"])
     (output_dir / "metrics_test.json").write_text(json.dumps(metrics, indent=2), encoding="utf-8")
-    pd.DataFrame(predictions).to_parquet(output_dir / "predictions_test.parquet", index=False)
+    write_parquet_atomic(
+        pd.DataFrame(predictions), output_dir / "predictions_test.parquet", index=False
+    )
     mlflow = importlib.import_module("mlflow")
     mlflow.set_tracking_uri(config["mlflow"]["tracking_uri"])
     mlflow.set_experiment(config["mlflow"]["experiment"])

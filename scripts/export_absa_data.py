@@ -13,6 +13,7 @@ import pandas as pd
 
 from cfip.data.semeval_absa import ASPECT_COLUMNS
 from cfip.utils.config import add_config_arguments, load_yaml
+from cfip.utils.io import write_parquet_atomic
 from cfip.utils.seed import set_seed
 
 LOGGER = logging.getLogger(__name__)
@@ -42,7 +43,7 @@ def export_absa_data(config: dict[str, Any], *, include_test: bool = False) -> d
         if missing:
             raise ValueError(f"{source} is missing columns: {', '.join(sorted(missing))}")
         output = destination / f"{split}.parquet"
-        frame.loc[:, ASPECT_COLUMNS].to_parquet(output, index=False)
+        write_parquet_atomic(frame.loc[:, ASPECT_COLUMNS], output, index=False)
         digests[split] = sha256_file(output)
         LOGGER.info("%s: rows=%d sha256=%s", output, len(frame), digests[split])
     hash_path = destination / "sha256.json"

@@ -38,7 +38,7 @@
 - Conflict terms are excluded from three-class APC and end-to-end results; the headline does not measure conflict-polarity performance.
 - SemEval laptops and restaurants do not cover Amazon Beauty or Home & Kitchen. Applying these models to Amazon reviews is a domain-shifted use case and requires manual quality review.
 - The reported metrics come from one configured seed. Dataset license and redistribution terms are unknown.
-- The 50,000-review Amazon runtime is a projection from smaller owner-reported RTX 3050 runs, not a measured full-corpus run.
+- The 50,000-review Amazon runtime is an UNBACKED projection from owner-reported RTX 3050 timings; the command and date for those timings are not recorded here or in `docs/results/`.
 
 ## Ethical considerations and recommendations
 

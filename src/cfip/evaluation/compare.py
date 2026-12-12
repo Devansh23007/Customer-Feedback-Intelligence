@@ -18,6 +18,7 @@ import pandas as pd
 
 from cfip.models.baseline import LABELS, eligible_rows
 from cfip.utils.config import load_yaml
+from cfip.utils.io import write_parquet_atomic
 
 LOGGER = logging.getLogger(__name__)
 PREDICTION_COLUMNS = ["review_id", "y_true", "y_pred"]
@@ -162,7 +163,7 @@ def write_saved_baseline_predictions(
         prediction[f"prob_{label}"] = probabilities[:, index]
     destination = Path(output_path) if output_path else model_dir / f"predictions_{split}.parquet"
     destination.parent.mkdir(parents=True, exist_ok=True)
-    prediction.to_parquet(destination, index=False)
+    write_parquet_atomic(prediction, destination, index=False)
     LOGGER.info(
         "Wrote %s predictions from the saved baseline model to %s; no tuning was performed",
         len(prediction),

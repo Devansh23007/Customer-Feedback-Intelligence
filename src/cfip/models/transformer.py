@@ -29,6 +29,7 @@ from sklearn.model_selection import train_test_split
 from cfip.evaluation.metrics import classification_metrics
 from cfip.models.baseline import LABELS
 from cfip.utils.config import add_config_arguments, load_yaml
+from cfip.utils.io import write_parquet_atomic
 from cfip.utils.seed import set_seed
 
 LOGGER = logging.getLogger(__name__)
@@ -992,7 +993,7 @@ def evaluate_test(config: dict[str, Any]) -> dict[str, Any]:
     )
     metrics["test_file_sha256"] = _sha256_file(test_path)
     prediction_path = output_dir / "predictions_test.parquet"
-    prediction.to_parquet(prediction_path, index=False)
+    write_parquet_atomic(prediction, prediction_path, index=False)
     report_path = output_dir / "classification_report_test.json"
     confusion_path = output_dir / "confusion_matrix_test.json"
     _write_json(report_path, metrics["classification_report"])
@@ -1051,7 +1052,7 @@ def evaluate_gold(config: dict[str, Any]) -> dict[str, Any]:
     )
     metrics["gold_file_sha256"] = _sha256_file(gold_path)
     prediction_path = output_dir / "predictions_gold.parquet"
-    prediction.to_parquet(prediction_path, index=False)
+    write_parquet_atomic(prediction, prediction_path, index=False)
     report_path = output_dir / "classification_report_gold.json"
     confusion_path = output_dir / "confusion_matrix_gold.json"
     _write_json(report_path, metrics["classification_report"])

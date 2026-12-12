@@ -59,3 +59,16 @@ domain-shifted use case. `data/insights/aspect_precision_sample.csv` provides
 100 extracted review/term/polarity rows with a blank `human_ok` column for
 manual quality review. No aspect taxonomy is imposed: normalized cluster
 canonical names are selected from observed terms for human inspection.
+
+## Review and override aspect clusters
+
+Sort `data/insights/aspect_clusters.csv` by `counts` in descending order and
+review the top 100 clusters. Record each correction in
+`configs/aspect_overrides.csv` using `term_or_cluster`, `action`, and `target`.
+Use `merge_into` to assign a normalized term or cluster to a canonical aspect,
+`split_off` to give matched terms their own canonical names, and `drop` to mark
+non-aspect mentions. Dropped mentions remain in the normalized Parquet with
+`is_dropped=true` and no `canonical_aspect_final`. Re-run normalization with
+`python -m cfip.features.aspect_normalize --config configs/aspect_normalization.yaml`.
+The output keeps the original `canonical_aspect`, adds `canonical_aspect_final`,
+and writes override counts to `data/insights/aspect_overrides_report.csv`.

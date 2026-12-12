@@ -1,0 +1,8 @@
+{
+  "first_macro_f1": 0.6670101520365083,
+  "second_macro_f1": 0.7781230722936884,
+  "macro_f1_difference_second_minus_first": 0.11111292025718011,
+  "ci_lower": 0.055783185578043994,
+  "ci_upper": 0.17039914236787052,
+  "resamples": 1000
+}

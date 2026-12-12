@@ -11,6 +11,7 @@ import pandas as pd
 
 from cfip.models.baseline import eligible_rows
 from cfip.utils.config import load_yaml
+from cfip.utils.io import write_csv_atomic, write_parquet_atomic
 
 EXPORT_COLUMNS = ["review_id", "category", "text", "label", "split"]
 LABELS = ["neg", "neu", "pos"]
@@ -45,7 +46,7 @@ def export_frames(
             raise ValueError(f"{split} data missing export columns: {', '.join(sorted(missing))}")
         output = eligible.loc[:, EXPORT_COLUMNS].copy()
         output_path = destination / f"{split}.parquet"
-        output.to_parquet(output_path, index=False)
+        write_parquet_atomic(output, output_path, index=False)
         counts = output["label"].value_counts().reindex(LABELS, fill_value=0)
         summaries[split] = {
             "rows": len(output),
@@ -62,7 +63,7 @@ def export_frames(
     if set(gold["human_label"].unique()).difference(LABELS):
         raise ValueError("Gold CSV contains unsupported human labels")
     gold_path = destination / "gold_sentiment.csv"
-    gold.to_csv(gold_path, index=False)
+    write_csv_atomic(gold, gold_path, index=False)
     summaries["gold"] = {
         "rows": len(gold),
         "label_shares": gold["human_label"].value_counts(normalize=True).to_dict(),

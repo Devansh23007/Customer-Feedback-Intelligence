@@ -15,6 +15,7 @@ from langdetect import DetectorFactory, detect_langs
 from langdetect.lang_detect_exception import LangDetectException
 
 from cfip.utils.config import load_yaml
+from cfip.utils.io import write_parquet_atomic
 
 LOGGER = logging.getLogger(__name__)
 _HTML_RE = re.compile(r"<!--.*?-->|<[^>]+>", flags=re.DOTALL)
@@ -162,7 +163,7 @@ def run_cleaning(config_path: str | Path) -> Path:
     )
     output_path = Path(paths["cleaned_file"])
     output_path.parent.mkdir(parents=True, exist_ok=True)
-    cleaned.to_parquet(output_path, index=False)
+    write_parquet_atomic(cleaned, output_path, index=False)
     LOGGER.info("Wrote cleaned review data to %s", output_path)
     return output_path
 

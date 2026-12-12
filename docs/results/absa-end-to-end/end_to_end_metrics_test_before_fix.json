@@ -1,0 +1,29 @@
+{
+  "note": "A pair is correct only when the character span and polarity both match exactly; stricter than ATE and APC evaluated separately.",
+  "combined": {
+    "true_positive": 903,
+    "predicted": 1784,
+    "gold": 1246,
+    "precision": 0.5061659192825112,
+    "recall": 0.7247191011235955,
+    "f1": 0.596039603960396
+  },
+  "per_domain": {
+    "laptops": {
+      "true_positive": 364,
+      "predicted": 641,
+      "gold": 560,
+      "precision": 0.5678627145085804,
+      "recall": 0.65,
+      "f1": 0.6061615320566195
+    },
+    "restaurants": {
+      "true_positive": 618,
+      "predicted": 1143,
+      "gold": 811,
+      "precision": 0.5406824146981627,
+      "recall": 0.7620221948212084,
+      "f1": 0.6325486182190379
+    }
+  }
+}

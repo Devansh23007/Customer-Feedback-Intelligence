@@ -14,6 +14,7 @@ import pandas as pd
 from sklearn.model_selection import GroupShuffleSplit
 
 from cfip.utils.config import load_yaml
+from cfip.utils.io import write_parquet_atomic
 
 LOGGER = logging.getLogger(__name__)
 SPLITS = ("train", "val", "test")
@@ -185,9 +186,9 @@ def run_split(config_path: str | Path) -> tuple[pd.DataFrame, str]:
         "test": paths["test_file"],
     }
     for split_name, partition in partitions.items():
-        partition.to_parquet(output_files[split_name], index=False)
+        write_parquet_atomic(partition, output_files[split_name], index=False)
     manifest_path = Path(paths["split_manifest_file"])
-    manifest.to_parquet(manifest_path, index=False)
+    write_parquet_atomic(manifest, manifest_path, index=False)
     Path(paths["split_hash_file"]).write_text(
         f"{content_hash}  {manifest_path.name}\n", encoding="utf-8"
     )

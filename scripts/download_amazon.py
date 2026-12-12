@@ -11,6 +11,8 @@ from pathlib import Path
 import pandas as pd
 from huggingface_hub import hf_hub_url
 
+from cfip.utils.io import write_parquet_atomic
+
 CATEGORIES = ["Electronics", "Home_and_Kitchen", "Beauty_and_Personal_Care"]
 N_PER_CATEGORY = 200_000
 OUT_DIR = Path("data/raw/amazon")
@@ -56,7 +58,7 @@ def main() -> None:
                 }
             )
             path = OUT_DIR / f"{category}.parquet"
-            df.to_parquet(path, index=False)
+            write_parquet_atomic(df, path, index=False)
             print(f"[{category}] saved {len(df)} rows from {name} -> {path}")
             break
         else:

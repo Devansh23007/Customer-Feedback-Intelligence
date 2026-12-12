@@ -21,6 +21,7 @@ from sklearn.model_selection import train_test_split
 from cfip.evaluation.metrics import classification_metrics
 from cfip.models.absa_ate import decode_aspect_terms
 from cfip.utils.config import add_config_arguments, load_yaml
+from cfip.utils.io import write_parquet_atomic
 from cfip.utils.seed import set_seed
 
 LOGGER = logging.getLogger(__name__)
@@ -563,7 +564,7 @@ def _evaluate_test(config: dict[str, Any]) -> dict[str, Any]:
     metrics["conflict_terms_dropped"] = conflicts_dropped
     out = Path(config["output_dir"])
     (out / "metrics_test.json").write_text(json.dumps(metrics, indent=2), encoding="utf-8")
-    pd.DataFrame(predictions).to_parquet(out / "predictions_test.parquet", index=False)
+    write_parquet_atomic(pd.DataFrame(predictions), out / "predictions_test.parquet", index=False)
     mlflow = importlib.import_module("mlflow")
     mlflow.set_tracking_uri(config["mlflow"]["tracking_uri"])
     mlflow.set_experiment(config["mlflow"]["experiment"])

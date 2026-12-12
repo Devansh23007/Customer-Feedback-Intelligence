@@ -1,0 +1,222 @@
+{
+  "model_name": "distilbert-base-uncased",
+  "config": {
+    "seed": 42,
+    "data": {
+      "train_path": "data/export/train.parquet",
+      "val_path": "data/export/val.parquet",
+      "test_path": "data/export/test.parquet",
+      "gold_path": "data/export/gold_sentiment.csv",
+      "split_hash_path": "data/export/split_manifest.sha256",
+      "text_col": "text",
+      "label_col": "label",
+      "review_id_col": "review_id",
+      "category_col": "category"
+    },
+    "labels": [
+      "neg",
+      "neu",
+      "pos"
+    ],
+    "model": {
+      "name": "distilbert-base-uncased",
+      "max_length": 128,
+      "class_weighted_loss": true
+    },
+    "training": {
+      "learning_rate": 0.00002,
+      "batch_size": 32,
+      "gradient_accumulation_steps": 1,
+      "epochs": 3,
+      "warmup_ratio": 0.06,
+      "weight_decay": 0.01,
+      "fp16": true,
+      "early_stopping_patience": 1,
+      "stratified_subsample_size": null,
+      "token_stats_sample_size": 5000,
+      "num_workers": 0
+    },
+    "evaluation": {
+      "bootstrap_resamples": 1000,
+      "confidence_level": 0.95,
+      "ece_bins": 10
+    },
+    "mlflow": {
+      "tracking_uri": "sqlite:///mlflow.db",
+      "experiment": "sentiment-transformers",
+      "run_name": "sentiment-distilbert-lr2e-5-v1"
+    },
+    "output_dir": "/content/drive/MyDrive/cfip/runs/distilbert"
+  },
+  "seed": 42,
+  "git_sha": "unavailable",
+  "split_manifest_hash": "2d9cb67a8abeaf35cbc4ea0c96434c5d0f3d4316cd59411e4d33796bfa3621b0",
+  "data_file_hashes": {
+    "train": "ec28f3d60758393e8afa0942e13d3d8cb6884dae333897515caa12b3019a2478",
+    "val": "cbd3d812f382b383cf7057ca8a3fb97c7bf70f89ed239acf54ac40b1d590e124",
+    "test": "646a176d4a8bcb29cf7566bc4d79fdfcf16ca5e0999c43df4e364c64d98f6328"
+  },
+  "library_versions": {
+    "torch": "2.15.0",
+    "transformers": "5.26.0",
+    "numpy": "2.4.6",
+    "pandas": "3.1.2",
+    "scikit-learn": "1.9.1",
+    "mlflow": "3.18.0"
+  },
+  "per_epoch_val_metrics": [
+    {
+      "epoch": 1,
+      "train_loss": 0.6016506249157281,
+      "accuracy": 0.8634389184440432,
+      "macro_f1": 0.71259272804306,
+      "macro_f1_ci_lower": 0.7062231194798829,
+      "macro_f1_ci_upper": 0.7188935997766674,
+      "per_class": {
+        "neg": {
+          "precision": 0.6975540082128191,
+          "recall": 0.8396733290350311,
+          "f1-score": 0.7620440803588844,
+          "support": 4653.0
+        },
+        "neu": {
+          "precision": 0.36039719626168226,
+          "recall": 0.5627850410459107,
+          "f1-score": 0.439406528189911,
+          "support": 3289.0
+        },
+        "pos": {
+          "precision": 0.9795972355411527,
+          "recall": 0.8967187310812447,
+          "f1-score": 0.9363275755803847,
+          "support": 33036.0
+        }
+      },
+      "confusion_matrix": [
+        [
+          3907,
+          619,
+          127
+        ],
+        [
+          948,
+          1851,
+          490
+        ],
+        [
+          746,
+          2666,
+          29624
+        ]
+      ]
+    },
+    {
+      "epoch": 2,
+      "train_loss": 0.47710273777291295,
+      "accuracy": 0.8664649324027527,
+      "macro_f1": 0.721136803677632,
+      "macro_f1_ci_lower": 0.7152818877384669,
+      "macro_f1_ci_upper": 0.7272567867985024,
+      "per_class": {
+        "neg": {
+          "precision": 0.8003909113119961,
+          "recall": 0.7040618955512572,
+          "f1-score": 0.7491424651269152,
+          "support": 4653.0
+        },
+        "neu": {
+          "precision": 0.3612002567394095,
+          "recall": 0.6844025539677714,
+          "f1-score": 0.4728494905997269,
+          "support": 3289.0
+        },
+        "pos": {
+          "precision": 0.9780119401037419,
+          "recall": 0.9074645840900836,
+          "f1-score": 0.9414184553062538,
+          "support": 33036.0
+        }
+      },
+      "confusion_matrix": [
+        [
+          3276,
+          1225,
+          152
+        ],
+        [
+          516,
+          2251,
+          522
+        ],
+        [
+          301,
+          2756,
+          29979
+        ]
+      ]
+    },
+    {
+      "epoch": 3,
+      "train_loss": 0.38150960146493956,
+      "accuracy": 0.8610717946215042,
+      "macro_f1": 0.7171755062220653,
+      "macro_f1_ci_lower": 0.7111483369219108,
+      "macro_f1_ci_upper": 0.7236329722798774,
+      "per_class": {
+        "neg": {
+          "precision": 0.7630230572160547,
+          "recall": 0.768106597893832,
+          "f1-score": 0.7655563885616365,
+          "support": 4653.0
+        },
+        "neu": {
+          "precision": 0.34523809523809523,
+          "recall": 0.643660687138948,
+          "f1-score": 0.44942150514807344,
+          "support": 3289.0
+        },
+        "pos": {
+          "precision": 0.9811683575359724,
+          "recall": 0.8958106308269767,
+          "f1-score": 0.9365486249564859,
+          "support": 33036.0
+        }
+      },
+      "confusion_matrix": [
+        [
+          3574,
+          959,
+          120
+        ],
+        [
+          724,
+          2117,
+          448
+        ],
+        [
+          386,
+          3056,
+          29594
+        ]
+      ]
+    }
+  ],
+  "gpu_name": "Tesla T4",
+  "train_time_seconds": 3643.687535139,
+  "token_length_stats": {
+    "sample_size": 5000.0,
+    "p50": 49.0,
+    "p95": 249.05000000000018,
+    "p99": 439.02000000000044
+  },
+  "class_weights": {
+    "neg": 2.944505696435134,
+    "neu": 4.1466838344820625,
+    "pos": 0.4133550271361286
+  },
+  "best_epoch": 2,
+  "best_val_macro_f1": 0.721136803677632,
+  "output_dir": "/content/drive/MyDrive/cfip/runs/distilbert",
+  "mlflow_run_id": "62a2a344bbc44bb8955f86185535e991",
+  "gold_metrics": null
+}

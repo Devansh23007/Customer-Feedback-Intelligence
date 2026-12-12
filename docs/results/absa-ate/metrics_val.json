@@ -1,0 +1,53 @@
+{
+  "combined": {
+    "exact_precision": 0.8335949764521193,
+    "exact_recall": 0.8428571428571429,
+    "exact_f1": 0.8382004735595895,
+    "exact_true_positive": 531,
+    "exact_predicted": 637,
+    "exact_gold": 630,
+    "overlap_precision": 0.8948194662480377,
+    "overlap_recall": 0.9047619047619048,
+    "overlap_f1": 0.8997632202052092,
+    "overlap_true_positive": 570,
+    "overlap_predicted": 637,
+    "overlap_gold": 630,
+    "seqeval_entity_precision": 0.8117469879518072,
+    "seqeval_entity_recall": 0.8555555555555555,
+    "seqeval_entity_f1": 0.8330757341576507
+  },
+  "laptops": {
+    "exact_precision": 0.8162393162393162,
+    "exact_recall": 0.8268398268398268,
+    "exact_f1": 0.821505376344086,
+    "exact_true_positive": 191,
+    "exact_predicted": 234,
+    "exact_gold": 231,
+    "overlap_precision": 0.8632478632478633,
+    "overlap_recall": 0.8744588744588745,
+    "overlap_f1": 0.8688172043010755,
+    "overlap_true_positive": 202,
+    "overlap_predicted": 234,
+    "overlap_gold": 231,
+    "seqeval_entity_precision": 0.7942386831275721,
+    "seqeval_entity_recall": 0.8354978354978355,
+    "seqeval_entity_f1": 0.8143459915611815
+  },
+  "restaurants": {
+    "exact_precision": 0.8436724565756824,
+    "exact_recall": 0.8521303258145363,
+    "exact_f1": 0.8478802992518703,
+    "exact_true_positive": 340,
+    "exact_predicted": 403,
+    "exact_gold": 399,
+    "overlap_precision": 0.913151364764268,
+    "overlap_recall": 0.9223057644110275,
+    "overlap_f1": 0.9177057356608478,
+    "overlap_true_positive": 368,
+    "overlap_predicted": 403,
+    "overlap_gold": 399,
+    "seqeval_entity_precision": 0.8218527315914489,
+    "seqeval_entity_recall": 0.8671679197994987,
+    "seqeval_entity_f1": 0.8439024390243902
+  }
+}

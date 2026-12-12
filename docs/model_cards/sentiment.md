@@ -21,7 +21,7 @@
 
 ## Evaluation
 
-- LinearSVC baseline, test: macro-F1 0.6938; accuracy 0.876; macro-F1 bootstrap 95% CI [0.6876, 0.7009].
+- LinearSVC baseline, test: macro-F1 0.6938 (backed by `sentiment-baseline/comparison_distilbert_test.json:first_macro_f1`); accuracy 0.876 and single-model macro-F1 bootstrap 95% CI [0.6876, 0.7009] are UNBACKED by files in `docs/results/`.
 - DistilBERT, test: macro-F1 0.7200; accuracy 0.8653; ECE 0.033; macro-F1 bootstrap 95% CI [0.7140, 0.7259].
 - DistilBERT per-class F1: negative 0.752, neutral 0.468, positive 0.941. Neutral precision is 0.36, the weakest precision (0.355 in the saved test metrics).
 - DistilBERT's gain over the baseline is +2.6 points, below the 5-point target. The target was not met.

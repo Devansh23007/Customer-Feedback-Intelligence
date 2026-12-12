@@ -18,6 +18,7 @@ import pandas as pd
 from pydantic import BaseModel, ConfigDict
 
 from cfip.utils.config import load_yaml
+from cfip.utils.io import write_parquet_atomic
 
 LOGGER = logging.getLogger(__name__)
 CANONICAL_COLUMNS = [
@@ -326,7 +327,7 @@ def run_ingestion(config_path: str | Path) -> Path:
     frame = ingest(config)
     output_path = Path(config["paths"]["ingested_file"])
     output_path.parent.mkdir(parents=True, exist_ok=True)
-    frame.to_parquet(output_path, index=False)
+    write_parquet_atomic(frame, output_path, index=False)
     LOGGER.info("Wrote ingested review data to %s", output_path)
     return output_path
 

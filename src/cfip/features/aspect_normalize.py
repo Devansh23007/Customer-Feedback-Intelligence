@@ -13,6 +13,7 @@ import numpy as np
 import pandas as pd
 
 from cfip.utils.config import add_config_arguments, load_yaml
+from cfip.utils.io import write_csv_atomic, write_parquet_atomic
 from cfip.utils.seed import set_seed
 
 LOGGER = logging.getLogger(__name__)
@@ -73,6 +74,89 @@ def cluster_embeddings(
         canonical = sorted(members, key=lambda item: (-int(counts[item]), item))[0]
         mapping.update({member: canonical for member in members})
     return mapping
+
+
+def apply_overrides(
+    frame: pd.DataFrame, overrides: pd.DataFrame
+) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Apply reviewed aspect overrides and return the changed-mention report."""
+    required = {"term_or_cluster", "action", "target"}
+    missing = required.difference(overrides.columns)
+    if missing:
+        raise ValueError(f"Aspect overrides missing columns: {', '.join(sorted(missing))}")
+
+    result = frame.copy()
+    result["canonical_aspect_final"] = result["canonical_aspect"]
+    result["is_dropped"] = False
+    normalized_overrides = overrides.fillna("").copy()
+    for column in required:
+        normalized_overrides[column] = normalized_overrides[column].astype(str).str.strip()
+    valid_actions = {"merge_into", "split_off", "drop"}
+    invalid = sorted(set(normalized_overrides["action"]) - valid_actions)
+    if invalid:
+        raise ValueError(f"Invalid aspect override action(s): {', '.join(invalid)}")
+    if normalized_overrides["term_or_cluster"].eq("").any():
+        raise ValueError("Aspect overrides require a non-empty term_or_cluster")
+
+    duplicated = normalized_overrides.groupby("term_or_cluster", sort=False)
+    for key, group in duplicated:
+        definitions = group[["action", "target"]].drop_duplicates()
+        if len(definitions) > 1:
+            raise ValueError(f"Conflicting aspect overrides for '{key}'")
+
+    selectors: dict[str, pd.Series] = {}
+    for key in normalized_overrides["term_or_cluster"].drop_duplicates():
+        exact_term_matches = result["normalized_term"].eq(key)
+        selectors[key] = (
+            exact_term_matches if exact_term_matches.any() else result["canonical_aspect"].eq(key)
+        )
+    rows = normalized_overrides.drop_duplicates().to_dict(orient="records")
+    for index, override in enumerate(rows):
+        for previous in rows[:index]:
+            overlap = (
+                selectors[override["term_or_cluster"]] & selectors[previous["term_or_cluster"]]
+            )
+            same_action = (override["action"], override["target"]) == (
+                previous["action"],
+                previous["target"],
+            )
+            if overlap.any() and not same_action:
+                raise ValueError(
+                    "Conflicting aspect overrides overlap on mentions: "
+                    f"'{previous['term_or_cluster']}' and '{override['term_or_cluster']}'"
+                )
+
+    report_rows: list[dict[str, Any]] = []
+    for override in rows:
+        key = override["term_or_cluster"]
+        action = override["action"]
+        target = override["target"]
+        if action == "merge_into" and not target:
+            raise ValueError(f"merge_into override for '{key}' requires a target")
+        matches = selectors[key]
+        old_values = result.loc[matches, "canonical_aspect_final"].copy()
+        if action == "merge_into":
+            result.loc[matches, "canonical_aspect_final"] = target
+        elif action == "split_off":
+            result.loc[matches, "canonical_aspect_final"] = result.loc[matches, "normalized_term"]
+        else:
+            result.loc[matches, "canonical_aspect_final"] = pd.NA
+            result.loc[matches, "is_dropped"] = True
+        changed = result.loc[matches, "canonical_aspect_final"].ne(old_values)
+        report_rows.append(
+            {
+                "term_or_cluster": key,
+                "action": action,
+                "target": target,
+                "terms_changed": int(result.loc[matches & changed, "normalized_term"].nunique()),
+                "mentions_changed": int(changed.sum()),
+            }
+        )
+    report = pd.DataFrame(
+        report_rows,
+        columns=["term_or_cluster", "action", "target", "terms_changed", "mentions_changed"],
+    )
+    return result, report
 
 
 def normalize_frame(
@@ -137,12 +221,24 @@ def normalize_file(
         nlp=nlp,
         distance_threshold=float(config["normalization"]["distance_threshold"]),
     )
+    overrides_path = Path(config["normalization"]["overrides_path"])
+    if overrides_path.is_file():
+        overrides = pd.read_csv(overrides_path, keep_default_na=False)
+        normalized, override_report = apply_overrides(normalized, overrides)
+    else:
+        LOGGER.info("Aspect override file %s is missing; no overrides applied", overrides_path)
+        normalized, override_report = apply_overrides(
+            normalized, pd.DataFrame(columns=["term_or_cluster", "action", "target"])
+        )
     output_path = Path(config["data"]["output_path"])
     clusters_path = Path(config["data"]["clusters_path"])
+    report_path = Path(config["normalization"]["overrides_report_path"])
     output_path.parent.mkdir(parents=True, exist_ok=True)
     clusters_path.parent.mkdir(parents=True, exist_ok=True)
-    normalized.to_parquet(output_path, index=False)
-    clusters.to_csv(clusters_path, index=False)
+    report_path.parent.mkdir(parents=True, exist_ok=True)
+    write_parquet_atomic(normalized, output_path, index=False)
+    write_csv_atomic(clusters, clusters_path, index=False)
+    write_csv_atomic(override_report, report_path, index=False)
     return normalized, clusters
 
 

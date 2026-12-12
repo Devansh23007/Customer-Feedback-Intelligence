@@ -14,6 +14,7 @@ import numpy as np
 import pandas as pd
 
 from cfip.utils.config import add_config_arguments, load_yaml
+from cfip.utils.io import write_parquet_atomic
 from cfip.utils.seed import set_seed
 
 LOGGER = logging.getLogger(__name__)
@@ -220,7 +221,7 @@ def prepare_absa_data(config: dict[str, Any], *, include_test: bool = False) -> 
     output_dir = Path(config["data"]["output_dir"])
     output_dir.mkdir(parents=True, exist_ok=True)
     for split, rows in records.items():
-        _frame(rows).to_parquet(output_dir / f"absa_{split}.parquet", index=False)
+        write_parquet_atomic(_frame(rows), output_dir / f"absa_{split}.parquet", index=False)
     card_path = output_dir / "absa_data_card.json"
     card_path.write_text(json.dumps(card, indent=2, ensure_ascii=False), encoding="utf-8")
     LOGGER.info("SemEval ABSA data card:\n%s", json.dumps(card, indent=2, ensure_ascii=False))

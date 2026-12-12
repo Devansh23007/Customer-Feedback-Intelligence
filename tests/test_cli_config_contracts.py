@@ -197,6 +197,8 @@ CLI_CONFIG_KEYS = {
         "normalization.spacy_model",
         "normalization.embedding_model",
         "normalization.distance_threshold",
+        "normalization.overrides_path",
+        "normalization.overrides_report_path",
     ],
 }
 NON_CLI_CONFIGS = {"absa.yaml", "ner.yaml", "sentiment_transformer.yaml", "topics.yaml"}

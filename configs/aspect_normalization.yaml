@@ -8,3 +8,5 @@ normalization:
   spacy_model: en_core_web_sm
   embedding_model: all-MiniLM-L6-v2
   distance_threshold: 0.18
+  overrides_path: configs/aspect_overrides.csv
+  overrides_report_path: data/insights/aspect_overrides_report.csv

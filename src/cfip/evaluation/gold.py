@@ -13,6 +13,7 @@ import pandas as pd
 from cfip.data.ingest import map_rating_to_label
 from cfip.evaluation.metrics import classification_metrics
 from cfip.utils.config import load_yaml
+from cfip.utils.io import write_csv_atomic
 
 LOGGER = logging.getLogger(__name__)
 LABELS = ["neg", "neu", "pos"]
@@ -101,7 +102,7 @@ def main() -> None:
         )
         output = Path(gold_config["path"])
         output.parent.mkdir(parents=True, exist_ok=True)
-        sampled.to_csv(output, index=False)
+        write_csv_atomic(sampled, output, index=False)
         LOGGER.info(
             "Wrote %s TODO annotations to %s (100 per class; intentionally oversamples neg/neu)",
             len(sampled),

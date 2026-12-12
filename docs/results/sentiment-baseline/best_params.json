@@ -1,0 +1,5 @@
+{
+  "model": "linear_svc",
+  "C": 0.1,
+  "validation_macro_f1": 0.6898665237692425
+}
