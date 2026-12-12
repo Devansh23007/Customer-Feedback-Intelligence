@@ -6,11 +6,16 @@ import argparse
 import importlib
 import logging
 import re
+import unicodedata
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Any, Protocol
 
 import numpy as np
 import pandas as pd
+from sklearn.cluster import AgglomerativeClustering
+from sklearn.feature_extraction.text import ENGLISH_STOP_WORDS
+from sklearn.metrics.pairwise import cosine_distances
 
 from cfip.utils.config import add_config_arguments, load_yaml
 from cfip.utils.io import write_csv_atomic, write_parquet_atomic
@@ -35,25 +40,73 @@ def normalize_term(term: str, *, nlp: Any = None) -> str:
     return re.sub(r"\s+", " ", value).strip()
 
 
-def cluster_embeddings(
-    terms: list[str], embeddings: np.ndarray, *, distance_threshold: float
-) -> dict[str, str]:
-    """Join terms within cosine distance; choose the most frequent observed string as canonical."""
-    if len(terms) != len(embeddings):
-        raise ValueError("terms and embeddings must have equal lengths")
-    if not 0 <= distance_threshold <= 2:
-        raise ValueError("distance_threshold must be between 0 and 2")
-    unique_terms = list(dict.fromkeys(terms))
-    if len(unique_terms) <= 1:
-        return {term: term for term in unique_terms}
-    first_index = {term: terms.index(term) for term in unique_terms}
-    vectors = np.asarray([embeddings[first_index[term]] for term in unique_terms], dtype=float)
-    norms = np.linalg.norm(vectors, axis=1)
-    normalized = np.divide(
-        vectors, norms[:, None], out=np.zeros_like(vectors), where=norms[:, None] != 0
+def clean_normalized_term(term: str) -> tuple[str, str | None]:
+    """Trim edge punctuation and return a reason for terms excluded from clustering."""
+    value = term.strip()
+    while value and unicodedata.category(value[0]).startswith("P"):
+        value = value[1:].lstrip()
+    while value and unicodedata.category(value[-1]).startswith("P"):
+        value = value[:-1].rstrip()
+    numeric_pattern = r"(?:\d+(?:[.,]\d+)?|[.,]\d+)(?:e[+-]?\d+)?"
+    if re.fullmatch(numeric_pattern, value, flags=re.IGNORECASE):
+        return value, "pure_number"
+    if not any(character.isalpha() for character in value):
+        return value, "no_alphabetic_character"
+    if sum(character.isalpha() for character in value) < 2:
+        return value, "fewer_than_two_letters"
+    tokens = re.findall(r"[a-z]+", value)
+    if tokens and all(token in ENGLISH_STOP_WORDS for token in tokens):
+        return value, "stopwords_only"
+    return value, None
+
+
+def _cluster_summary(
+    mapping: dict[str, str],
+    term_counts: dict[str, int],
+    *,
+    threshold: float,
+    member_distance_threshold: float,
+    max_cluster_size: int,
+) -> pd.DataFrame:
+    """Build one diagnostic row per cluster with size and member details."""
+    grouped: dict[str, list[str]] = {}
+    for term, canonical in mapping.items():
+        grouped.setdefault(canonical, []).append(term)
+    rows: list[dict[str, Any]] = []
+    for canonical, members in grouped.items():
+        ordered = sorted(members, key=lambda item: (-term_counts[item], item))
+        rows.append(
+            {
+                "distance_threshold": threshold,
+                "member_distance_threshold": member_distance_threshold,
+                "max_cluster_size": max_cluster_size,
+                "canonical_aspect": canonical,
+                "counts": sum(term_counts[member] for member in ordered),
+                "n_members": len(ordered),
+                "top_members": ", ".join(ordered[:5]),
+                "members": ", ".join(ordered),
+            }
+        )
+    return pd.DataFrame(
+        rows,
+        columns=[
+            "distance_threshold",
+            "member_distance_threshold",
+            "max_cluster_size",
+            "canonical_aspect",
+            "counts",
+            "n_members",
+            "top_members",
+            "members",
+        ],
     )
-    distances = 1 - normalized @ normalized.T
-    parents = list(range(len(unique_terms)))
+
+
+def _labels_for_threshold(
+    hierarchy: AgglomerativeClustering, n_samples: int, threshold: float
+) -> np.ndarray:
+    """Cut a fitted agglomerative tree at a cosine-distance threshold."""
+    parents = list(range(2 * n_samples - 1))
 
     def find(index: int) -> int:
         while parents[index] != index:
@@ -61,18 +114,88 @@ def cluster_embeddings(
             index = parents[index]
         return index
 
-    for left in range(len(unique_terms)):
-        for right in range(left + 1, len(unique_terms)):
-            if float(distances[left, right]) <= distance_threshold:
-                parents[find(right)] = find(left)
+    for merge_index, (left, right) in enumerate(hierarchy.children_):
+        node = n_samples + merge_index
+        if hierarchy.distances_[merge_index] <= threshold:
+            parents[node] = find(int(left))
+            parents[find(int(right))] = find(int(left))
+        else:
+            parents[node] = node
+    return np.asarray([find(index) for index in range(n_samples)])
+
+
+def cluster_embeddings(
+    terms: list[str],
+    embeddings: np.ndarray,
+    *,
+    term_counts: dict[str, int],
+    distance_threshold: float,
+    member_distance_threshold: float,
+    max_cluster_size: int,
+    hierarchy: AgglomerativeClustering | None = None,
+) -> dict[str, str]:
+    """Cluster by average linkage, then enforce size and representative-distance limits."""
+    if len(terms) != len(embeddings):
+        raise ValueError("terms and embeddings must have equal lengths")
+    if not 0 <= distance_threshold <= 2:
+        raise ValueError("distance_threshold must be between 0 and 2")
+    if not 0 <= member_distance_threshold <= 2:
+        raise ValueError("member_distance_threshold must be between 0 and 2")
+    if max_cluster_size < 1:
+        raise ValueError("max_cluster_size must be at least 1")
+    unique_terms = list(dict.fromkeys(terms))
+    if len(unique_terms) <= 1:
+        return {term: term for term in unique_terms}
+    counts = term_counts
+    first_index = {term: index for index, term in enumerate(unique_terms)}
+    vectors = np.asarray([embeddings[first_index[term]] for term in unique_terms], dtype=float)
+    norms = np.linalg.norm(vectors, axis=1)
+    vectors = np.divide(
+        vectors, norms[:, None], out=np.zeros_like(vectors), where=norms[:, None] != 0
+    )
+    if hierarchy is None:
+        hierarchy = AgglomerativeClustering(
+            n_clusters=None,
+            distance_threshold=distance_threshold,
+            metric="cosine",
+            linkage="average",
+            compute_full_tree=True,
+            compute_distances=True,
+        ).fit(vectors)
+    labels = _labels_for_threshold(hierarchy, len(unique_terms), distance_threshold)
     groups: dict[int, list[str]] = {}
-    for index, term in enumerate(unique_terms):
-        groups.setdefault(find(index), []).append(term)
-    counts = pd.Series(terms).value_counts().to_dict()
+    for index, label in enumerate(labels):
+        groups.setdefault(int(label), []).append(unique_terms[index])
+
     mapping: dict[str, str] = {}
     for members in groups.values():
-        canonical = sorted(members, key=lambda item: (-int(counts[item]), item))[0]
-        mapping.update({member: canonical for member in members})
+        ordered = sorted(members, key=lambda item: (-int(counts[item]), item))
+        subclusters: list[list[str]] = []
+        representatives: list[str] = []
+        for member in ordered:
+            member_index = first_index[member]
+            available = [
+                index
+                for index, _ in enumerate(representatives)
+                if len(subclusters[index]) < max_cluster_size
+            ]
+            representative_indices = [first_index[representatives[index]] for index in available]
+            if available:
+                distances = cosine_distances(
+                    vectors[[member_index]], vectors[representative_indices]
+                )[0]
+                candidates = list(zip(available, distances.tolist(), strict=True))
+            else:
+                candidates = []
+            candidates = [item for item in candidates if item[1] <= member_distance_threshold]
+            if candidates:
+                selected = min(candidates, key=lambda item: (item[1], representatives[item[0]]))[0]
+                subclusters[selected].append(member)
+            else:
+                representatives.append(member)
+                subclusters.append([member])
+        for representative, cluster_members in zip(representatives, subclusters, strict=True):
+            mapping.update({member: representative for member in cluster_members})
     return mapping
 
 
@@ -87,7 +210,13 @@ def apply_overrides(
 
     result = frame.copy()
     result["canonical_aspect_final"] = result["canonical_aspect"]
-    result["is_dropped"] = False
+    if "is_dropped" not in result:
+        result["is_dropped"] = False
+    if "is_generic" not in result:
+        result["is_generic"] = False
+    if "drop_reason" not in result:
+        result["drop_reason"] = pd.NA
+    result.loc[result["is_dropped"] | result["is_generic"], "canonical_aspect_final"] = pd.NA
     normalized_overrides = overrides.fillna("").copy()
     for column in required:
         normalized_overrides[column] = normalized_overrides[column].astype(str).str.strip()
@@ -105,10 +234,13 @@ def apply_overrides(
             raise ValueError(f"Conflicting aspect overrides for '{key}'")
 
     selectors: dict[str, pd.Series] = {}
+    eligible = ~result["is_dropped"] & ~result["is_generic"]
     for key in normalized_overrides["term_or_cluster"].drop_duplicates():
         exact_term_matches = result["normalized_term"].eq(key)
         selectors[key] = (
-            exact_term_matches if exact_term_matches.any() else result["canonical_aspect"].eq(key)
+            exact_term_matches & eligible
+            if exact_term_matches.any()
+            else result["canonical_aspect"].eq(key) & eligible
         )
     rows = normalized_overrides.drop_duplicates().to_dict(orient="records")
     for index, override in enumerate(rows):
@@ -142,6 +274,7 @@ def apply_overrides(
         else:
             result.loc[matches, "canonical_aspect_final"] = pd.NA
             result.loc[matches, "is_dropped"] = True
+            result.loc[matches, "drop_reason"] = "manual_override"
         changed = result.loc[matches, "canonical_aspect_final"].ne(old_values)
         report_rows.append(
             {
@@ -164,33 +297,131 @@ def normalize_frame(
     *,
     embedder: Embedder,
     distance_threshold: float,
+    member_distance_threshold: float,
+    max_cluster_size: int,
+    min_cluster_count: int,
+    diagnostic_thresholds: Sequence[float],
+    generic_terms: set[str],
     nlp: Any = None,
-) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """Normalize terms, cluster near-synonyms, and build reviewable cluster rows."""
+) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame, pd.DataFrame]:
+    """Clean, cluster, flag generic/rare mentions, and return quality diagnostics."""
     required = {"term", "review_id", "category", "polarity", "confidence"}
     missing = required.difference(frame.columns)
     if missing:
         raise ValueError(f"Aspect input missing columns: {', '.join(sorted(missing))}")
+    if min_cluster_count < 1:
+        raise ValueError("min_cluster_count must be at least 1")
+    if not diagnostic_thresholds:
+        raise ValueError("diagnostic_thresholds must contain at least one value")
+    if any(not 0 <= threshold <= 2 for threshold in diagnostic_thresholds):
+        raise ValueError("diagnostic thresholds must be between 0 and 2")
     result = (
         frame.sort_values("confidence", ascending=False, kind="stable")
         .drop_duplicates(["review_id", "term"], keep="first")
         .reset_index(drop=True)
         .copy()
     )
-    result["normalized_term"] = (
-        result["term"].astype(str).map(lambda value: normalize_term(value, nlp=nlp))
+    normalized_terms = result["term"].astype(str).map(lambda value: normalize_term(value, nlp=nlp))
+    cleaned = normalized_terms.map(clean_normalized_term)
+    result["normalized_term"] = cleaned.map(lambda item: item[0])
+    result["drop_reason"] = cleaned.map(lambda item: item[1])
+    result["is_dropped"] = result["drop_reason"].notna()
+    result["is_generic"] = result["normalized_term"].isin(generic_terms) & ~result["is_dropped"]
+
+    rule_names = [
+        "pure_number",
+        "no_alphabetic_character",
+        "fewer_than_two_letters",
+        "stopwords_only",
+    ]
+    cleaning_report = pd.DataFrame(
+        [
+            {"drop_reason": reason, "mentions_dropped": int(result["drop_reason"].eq(reason).sum())}
+            for reason in rule_names
+        ],
+        columns=["drop_reason", "mentions_dropped"],
     )
-    terms = result["normalized_term"].tolist()
-    embeddings = np.asarray(embedder.encode(terms), dtype=float)
-    mapping = cluster_embeddings(terms, embeddings, distance_threshold=distance_threshold)
-    result["canonical_aspect"] = result["normalized_term"].map(mapping)
-    cluster_rows = []
-    for canonical, group in result.groupby("canonical_aspect", sort=True):
-        members = sorted(group["normalized_term"].unique())
-        cluster_rows.append(
-            {"canonical_aspect": canonical, "members": ", ".join(members), "counts": len(group)}
+    active = result.loc[~result["is_dropped"] & ~result["is_generic"]]
+    term_counts = active["normalized_term"].value_counts().to_dict()
+    terms = list(term_counts)
+    if terms:
+        embeddings = np.asarray(embedder.encode(terms), dtype=float)
+        hierarchy = None
+        if len(terms) > 1:
+            max_threshold = max([distance_threshold, *diagnostic_thresholds])
+            hierarchy = AgglomerativeClustering(
+                n_clusters=None,
+                distance_threshold=max_threshold,
+                metric="cosine",
+                linkage="average",
+                compute_full_tree=True,
+                compute_distances=True,
+            ).fit(embeddings)
+        mapping = cluster_embeddings(
+            terms,
+            embeddings,
+            term_counts=term_counts,
+            distance_threshold=distance_threshold,
+            member_distance_threshold=member_distance_threshold,
+            max_cluster_size=max_cluster_size,
+            hierarchy=hierarchy,
         )
-    return result, pd.DataFrame(cluster_rows, columns=["canonical_aspect", "members", "counts"])
+        diagnostics = pd.concat(
+            [
+                _cluster_summary(
+                    cluster_embeddings(
+                        terms,
+                        embeddings,
+                        term_counts=term_counts,
+                        distance_threshold=threshold,
+                        member_distance_threshold=member_distance_threshold,
+                        max_cluster_size=max_cluster_size,
+                        hierarchy=hierarchy,
+                    ),
+                    term_counts,
+                    threshold=threshold,
+                    member_distance_threshold=member_distance_threshold,
+                    max_cluster_size=max_cluster_size,
+                )
+                for threshold in diagnostic_thresholds
+            ],
+            ignore_index=True,
+        )
+    else:
+        mapping = {}
+        diagnostics = pd.DataFrame(
+            columns=[
+                "distance_threshold",
+                "member_distance_threshold",
+                "max_cluster_size",
+                "canonical_aspect",
+                "counts",
+                "n_members",
+                "top_members",
+                "members",
+            ]
+        )
+    result["canonical_aspect"] = result["normalized_term"].map(mapping)
+    cluster_counts = result.groupby("canonical_aspect", dropna=True).size()
+    result["is_rare"] = (
+        result["canonical_aspect"]
+        .map(cluster_counts.lt(min_cluster_count))
+        .astype("boolean")
+        .fillna(False)
+        .astype(bool)
+    )
+
+    clusters = _cluster_summary(
+        mapping,
+        term_counts,
+        threshold=distance_threshold,
+        member_distance_threshold=member_distance_threshold,
+        max_cluster_size=max_cluster_size,
+    ).drop(columns=["distance_threshold", "member_distance_threshold", "max_cluster_size"])
+    clusters = clusters.sort_values(
+        ["counts", "canonical_aspect"], ascending=[False, True], kind="stable"
+    ).reset_index(drop=True)
+    return result, clusters, cleaning_report, diagnostics
 
 
 def _load_nlp(model_name: str) -> Any:
@@ -206,7 +437,7 @@ def _load_nlp(model_name: str) -> Any:
 def normalize_file(
     config: dict[str, Any], *, embedder: Embedder | None = None
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """Load configured aspects, normalize/cluster, and write the two review artifacts."""
+    """Load configured aspects, normalize/cluster, and atomically write quality artifacts."""
     set_seed(int(config["seed"]))
     nlp = _load_nlp(str(config["normalization"]["spacy_model"]))
     if embedder is None:
@@ -215,12 +446,34 @@ def normalize_file(
             config["normalization"]["embedding_model"]
         )
     frame = pd.read_parquet(config["data"]["input_path"])
-    normalized, clusters = normalize_frame(
+    generic_frame = pd.read_csv(config["normalization"]["generic_terms_path"])
+    if "term" not in generic_frame:
+        raise ValueError("Generic aspect term file must have a 'term' column")
+    generic_terms = {
+        cleaned
+        for value in generic_frame["term"].dropna().astype(str)
+        for cleaned, reason in [clean_normalized_term(normalize_term(value))]
+        if reason is None
+    }
+    normalized, clusters, cleaning_report, diagnostics = normalize_frame(
         frame,
         embedder=embedder,
         nlp=nlp,
         distance_threshold=float(config["normalization"]["distance_threshold"]),
+        member_distance_threshold=float(config["normalization"]["member_distance_threshold"]),
+        max_cluster_size=int(config["normalization"]["max_cluster_size"]),
+        min_cluster_count=int(config["normalization"]["min_cluster_count"]),
+        diagnostic_thresholds=[
+            float(value) for value in config["normalization"]["diagnostic_thresholds"]
+        ],
+        generic_terms=generic_terms,
     )
+    for report_row in cleaning_report.itertuples(index=False):
+        LOGGER.info(
+            "Dropped %s aspect mentions by rule %s",
+            report_row.mentions_dropped,
+            report_row.drop_reason,
+        )
     overrides_path = Path(config["normalization"]["overrides_path"])
     if overrides_path.is_file():
         overrides = pd.read_csv(overrides_path, keep_default_na=False)
@@ -233,12 +486,18 @@ def normalize_file(
     output_path = Path(config["data"]["output_path"])
     clusters_path = Path(config["data"]["clusters_path"])
     report_path = Path(config["normalization"]["overrides_report_path"])
+    cleaning_report_path = Path(config["normalization"]["cleaning_report_path"])
+    diagnostics_path = Path(config["normalization"]["diagnostics_path"])
     output_path.parent.mkdir(parents=True, exist_ok=True)
     clusters_path.parent.mkdir(parents=True, exist_ok=True)
     report_path.parent.mkdir(parents=True, exist_ok=True)
+    cleaning_report_path.parent.mkdir(parents=True, exist_ok=True)
+    diagnostics_path.parent.mkdir(parents=True, exist_ok=True)
     write_parquet_atomic(normalized, output_path, index=False)
     write_csv_atomic(clusters, clusters_path, index=False)
     write_csv_atomic(override_report, report_path, index=False)
+    write_csv_atomic(cleaning_report, cleaning_report_path, index=False)
+    write_csv_atomic(diagnostics, diagnostics_path, index=False)
     return normalized, clusters
 
 

@@ -72,3 +72,13 @@ non-aspect mentions. Dropped mentions remain in the normalized Parquet with
 `python -m cfip.features.aspect_normalize --config configs/aspect_normalization.yaml`.
 The output keeps the original `canonical_aspect`, adds `canonical_aspect_final`,
 and writes override counts to `data/insights/aspect_overrides_report.csv`.
+Normalization trims edge punctuation before clustering and keeps rejected rows
+with `is_dropped` and `drop_reason`; `data/insights/aspect_cleaning_report.csv`
+counts each cleaning rule. Generic terms are configured in
+`configs/aspect_generic_terms.csv`, kept with `is_generic=true`, and have no
+canonical value, so they do not enter aspect aggregates. Clustering uses
+average linkage and configured representative-distance and cluster-size limits.
+The main cluster CSV is sorted by mention count and includes member count and
+the five most frequent members. Per-cluster member lists at the configured
+diagnostic thresholds are written to
+`data/insights/aspect_cluster_diagnostics.csv`.

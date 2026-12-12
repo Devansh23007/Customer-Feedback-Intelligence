@@ -199,6 +199,13 @@ CLI_CONFIG_KEYS = {
         "normalization.distance_threshold",
         "normalization.overrides_path",
         "normalization.overrides_report_path",
+        "normalization.cleaning_report_path",
+        "normalization.diagnostics_path",
+        "normalization.generic_terms_path",
+        "normalization.member_distance_threshold",
+        "normalization.max_cluster_size",
+        "normalization.min_cluster_count",
+        "normalization.diagnostic_thresholds",
     ],
 }
 NON_CLI_CONFIGS = {"absa.yaml", "ner.yaml", "sentiment_transformer.yaml", "topics.yaml"}
