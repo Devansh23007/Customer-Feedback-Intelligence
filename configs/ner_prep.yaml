@@ -1,0 +1,28 @@
+seed: 42
+sampling:
+  categories:
+    - Electronics
+    - Home_and_Kitchen
+    - Beauty_and_Personal_Care
+  sample_size: 300
+  min_tokens: 15
+  max_tokens: 150
+splits:
+  train: 150
+  dev: 50
+  test: 100
+data:
+  train_path: data/export/train.parquet
+  val_path: data/export/val.parquet
+  sentiment_gold_path: data/export/gold_sentiment.csv
+  aspects_path: data/insights/aspects_raw.parquet
+  label_studio_import_path: data/ner/label_studio_import.json
+  label_studio_export_path: data/ner/label_studio_export.json
+  label_config_path: configs/ner_label_config.xml
+  docbin_paths:
+    train: data/ner/train.spacy
+    dev: data/ner/dev.spacy
+    test: data/ner/test.spacy
+  data_card_path: data/ner/data_card.json
+  split_manifest_path: data/ner/split_manifest.csv
+  agreement_output_path: data/ner/agreement.json

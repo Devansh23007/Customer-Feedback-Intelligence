@@ -60,6 +60,19 @@ def clean_normalized_term(term: str) -> tuple[str, str | None]:
     return value, None
 
 
+def strip_edge_function_words(term: str, function_words: set[str]) -> tuple[str, int]:
+    """Remove configured function words from both edges and count removed tokens."""
+    tokens = term.split()
+    removed = 0
+    while tokens and tokens[0] in function_words:
+        tokens.pop(0)
+        removed += 1
+    while tokens and tokens[-1] in function_words:
+        tokens.pop()
+        removed += 1
+    return " ".join(tokens), removed
+
+
 def _cluster_summary(
     mapping: dict[str, str],
     term_counts: dict[str, int],
@@ -302,6 +315,7 @@ def normalize_frame(
     min_cluster_count: int,
     diagnostic_thresholds: Sequence[float],
     generic_terms: set[str],
+    function_words: set[str],
     nlp: Any = None,
 ) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame, pd.DataFrame]:
     """Clean, cluster, flag generic/rare mentions, and return quality diagnostics."""
@@ -323,8 +337,24 @@ def normalize_frame(
     )
     normalized_terms = result["term"].astype(str).map(lambda value: normalize_term(value, nlp=nlp))
     cleaned = normalized_terms.map(clean_normalized_term)
-    result["normalized_term"] = cleaned.map(lambda item: item[0])
-    result["drop_reason"] = cleaned.map(lambda item: item[1])
+    initial_terms = cleaned.map(lambda item: item[0])
+    initial_reasons = cleaned.map(lambda item: item[1])
+    stripped = pd.Series(
+        [
+            strip_edge_function_words(value, function_words) if reason is None else (value, 0)
+            for value, reason in zip(initial_terms, initial_reasons, strict=True)
+        ],
+        index=result.index,
+    )
+    result["normalized_term"] = stripped.map(lambda item: item[0])
+    removed_counts = stripped.map(lambda item: item[1])
+    result["drop_reason"] = initial_reasons
+    for index in result.index[initial_reasons.isna() & removed_counts.gt(0)]:
+        value = result.at[index, "normalized_term"]
+        if not value:
+            result.at[index, "drop_reason"] = "function_words_only"
+        else:
+            result.at[index, "drop_reason"] = clean_normalized_term(value)[1]
     result["is_dropped"] = result["drop_reason"].notna()
     result["is_generic"] = result["normalized_term"].isin(generic_terms) & ~result["is_dropped"]
 
@@ -333,13 +363,32 @@ def normalize_frame(
         "no_alphabetic_character",
         "fewer_than_two_letters",
         "stopwords_only",
+        "function_words_only",
     ]
     cleaning_report = pd.DataFrame(
         [
-            {"drop_reason": reason, "mentions_dropped": int(result["drop_reason"].eq(reason).sum())}
+            {
+                "drop_reason": reason,
+                "mentions_dropped": int(result["drop_reason"].eq(reason).sum()),
+                "mentions_changed": 0,
+                "function_words_removed": 0,
+            }
             for reason in rule_names
+        ]
+        + [
+            {
+                "drop_reason": "function_words_trimmed",
+                "mentions_dropped": 0,
+                "mentions_changed": int(removed_counts.gt(0).sum()),
+                "function_words_removed": int(removed_counts.sum()),
+            }
         ],
-        columns=["drop_reason", "mentions_dropped"],
+        columns=[
+            "drop_reason",
+            "mentions_dropped",
+            "mentions_changed",
+            "function_words_removed",
+        ],
     )
     active = result.loc[~result["is_dropped"] & ~result["is_generic"]]
     term_counts = active["normalized_term"].value_counts().to_dict()
@@ -455,6 +504,10 @@ def normalize_file(
         for cleaned, reason in [clean_normalized_term(normalize_term(value))]
         if reason is None
     }
+    function_frame = pd.read_csv(config["normalization"]["function_words_path"])
+    if "term" not in function_frame:
+        raise ValueError("Function word file must have a 'term' column")
+    function_words = set(function_frame["term"].dropna().astype(str).str.strip().str.lower())
     normalized, clusters, cleaning_report, diagnostics = normalize_frame(
         frame,
         embedder=embedder,
@@ -467,13 +520,21 @@ def normalize_file(
             float(value) for value in config["normalization"]["diagnostic_thresholds"]
         ],
         generic_terms=generic_terms,
+        function_words=function_words,
     )
     for report_row in cleaning_report.itertuples(index=False):
-        LOGGER.info(
-            "Dropped %s aspect mentions by rule %s",
-            report_row.mentions_dropped,
-            report_row.drop_reason,
-        )
+        if report_row.drop_reason == "function_words_trimmed":
+            LOGGER.info(
+                "Trimmed %s function words from %s aspect mentions",
+                report_row.function_words_removed,
+                report_row.mentions_changed,
+            )
+        else:
+            LOGGER.info(
+                "Dropped %s aspect mentions by rule %s",
+                report_row.mentions_dropped,
+                report_row.drop_reason,
+            )
     overrides_path = Path(config["normalization"]["overrides_path"])
     if overrides_path.is_file():
         overrides = pd.read_csv(overrides_path, keep_default_na=False)

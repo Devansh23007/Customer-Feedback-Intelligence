@@ -21,6 +21,11 @@ class StubEmbedder:
             "power cell": [0.99, 0.01],
             "screen": [0.0, 1.0],
             "calm": [0.0, 1.0],
+            "cord": [1.0, 0.0],
+            "scent": [0.309, 0.951],
+            "lid": [-0.809, 0.588],
+            "shampoo": [-0.809, -0.588],
+            "brush": [0.309, -0.951],
             "display": [0.0, 1.0],
             "works": [0.0, -1.0],
         }
@@ -28,7 +33,10 @@ class StubEmbedder:
 
 
 def normalize_synthetic(
-    frame: pd.DataFrame, *, generic_terms: set[str] | None = None
+    frame: pd.DataFrame,
+    *,
+    generic_terms: set[str] | None = None,
+    function_words: set[str] | None = None,
 ) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame, pd.DataFrame]:
     """Run normalization with deterministic synthetic clustering settings."""
     return normalize_frame(
@@ -40,6 +48,7 @@ def normalize_synthetic(
         min_cluster_count=5,
         diagnostic_thresholds=[0.2, 0.3, 0.4],
         generic_terms=generic_terms or set(),
+        function_words=function_words or set(),
     )
 
 
@@ -162,7 +171,9 @@ def test_term_cleaning_flags_rows_reports_reasons_and_excludes_generic_terms():
     assert normalized["is_generic"].tolist() == [False, False, False, False, False, False, True]
     assert normalized["normalized_term"].iloc[5] == "calm"
     assert pd.isna(normalized.loc[6, "canonical_aspect"])
-    assert cleaning_report.set_index("drop_reason")["mentions_dropped"].to_dict() == {
+    assert cleaning_report.set_index("drop_reason")["mentions_dropped"].loc[
+        ["pure_number", "no_alphabetic_character", "fewer_than_two_letters", "stopwords_only"]
+    ].to_dict() == {
         "pure_number": 1,
         "no_alphabetic_character": 1,
         "fewer_than_two_letters": 1,
@@ -238,3 +249,44 @@ def test_all_generic_terms_stay_in_output_without_empty_cluster_failure():
     assert pd.isna(normalized.loc[0, "canonical_aspect"])
     assert clusters.empty
     assert diagnostics.empty
+
+
+def test_configured_function_words_are_removed_from_both_term_edges():
+    frame = pd.DataFrame(
+        {
+            "review_id": [str(index) for index in range(5)],
+            "category": ["Electronics"] * 5,
+            "term": ["cord lol", "scent of", "lid for the", "shampoo and", "it brush"],
+            "polarity": ["pos"] * 5,
+            "confidence": [0.9] * 5,
+        }
+    )
+    function_words = {
+        "of",
+        "for",
+        "the",
+        "a",
+        "an",
+        "and",
+        "or",
+        "with",
+        "on",
+        "in",
+        "to",
+        "it",
+        "its",
+        "lol",
+    }
+
+    normalized, _, cleaning_report, _ = normalize_synthetic(frame, function_words=function_words)
+
+    assert normalized["normalized_term"].tolist() == [
+        "cord",
+        "scent",
+        "lid",
+        "shampoo",
+        "brush",
+    ]
+    report = cleaning_report.set_index("drop_reason").loc["function_words_trimmed"]
+    assert report["mentions_changed"] == 5
+    assert report["function_words_removed"] == 6

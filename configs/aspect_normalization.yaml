@@ -13,6 +13,7 @@ normalization:
   cleaning_report_path: data/insights/aspect_cleaning_report.csv
   diagnostics_path: data/insights/aspect_cluster_diagnostics.csv
   generic_terms_path: configs/aspect_generic_terms.csv
+  function_words_path: configs/aspect_function_words.csv
   member_distance_threshold: 0.18
   max_cluster_size: 50
   min_cluster_count: 5

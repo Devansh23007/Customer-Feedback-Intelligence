@@ -1,0 +1,8 @@
+<View>
+  <Text name="text" value="$text" />
+  <Labels name="label" toName="text">
+    <Label value="PRODUCT" background="#1f77b4" />
+    <Label value="BRAND" background="#ff7f0e" />
+    <Label value="FEATURE" background="#2ca02c" />
+  </Labels>
+</View>

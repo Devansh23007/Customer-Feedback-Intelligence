@@ -74,7 +74,9 @@ The output keeps the original `canonical_aspect`, adds `canonical_aspect_final`,
 and writes override counts to `data/insights/aspect_overrides_report.csv`.
 Normalization trims edge punctuation before clustering and keeps rejected rows
 with `is_dropped` and `drop_reason`; `data/insights/aspect_cleaning_report.csv`
-counts each cleaning rule. Generic terms are configured in
+counts each cleaning rule. It then strips configured edge function words from
+`configs/aspect_function_words.csv` and reports affected mentions and removed
+word counts. Generic terms are configured in
 `configs/aspect_generic_terms.csv`, kept with `is_generic=true`, and have no
 canonical value, so they do not enter aspect aggregates. Clustering uses
 average linkage and configured representative-distance and cluster-size limits.

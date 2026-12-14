@@ -54,10 +54,12 @@ Legend: `[ ]` todo, `[~]` in progress, `[x]` done.
 - [ ] Error analysis on 100 misclassified examples; categorize failure types
 - [x] ABSA stage 1: ATE token classifier on SemEval
 - [x] ABSA stage 2: APC sentence-pair classifier on SemEval
-- [ ] Run ABSA on Amazon sample; aspect normalization (lemma + embedding clustering)
+- [x] Run ABSA on Amazon sample; aspect normalization (lemma + embedding clustering)
 - [x] Model cards for sentiment and ABSA
 
-Implementation note: DistilBERT and the SemEval ATE/APC models were trained and evaluated; results and run IDs are recorded in `MEMORY.md` and the model cards. The 5-point sentiment improvement target was not met, and the result is documented. RoBERTa training and the 100-example error analysis remain open. Owner-reported Amazon sample inference was timed, but the complete inference-plus-normalization run has not been verified, so that checklist item remains open.
+Implementation note: DistilBERT and the SemEval ATE/APC models were trained and evaluated; results and run IDs are recorded in `MEMORY.md` and the model cards. The 5-point sentiment improvement target was not met, and the result is documented. The Amazon sample inference and aspect normalization were run; the human precision result is pending completed `human_ok` labels. Manual cluster corrections through `configs/aspect_overrides.csv` remain to be reviewed and applied. The 100-example sentiment error analysis remains open. RoBERTa and multi-seed training are optional follow-ups.
+
+**Carry-over:** manual cluster corrections via `configs/aspect_overrides.csv`; Amazon aspect precision after `human_ok` labels are filled; the 100-example sentiment error analysis. RoBERTa and multi-seed runs are optional.
 
 **Deliverables:** trained models, comparison table (baseline vs. DistilBERT vs. RoBERTa), error analysis doc, ABSA results
 **Exit criteria:** [x] best transformer beats baseline by >= 5 macro-F1 pts (or the reason it does not is documented); ABSA metrics reported on SemEval test
@@ -69,10 +71,14 @@ Implementation note: DistilBERT and the SemEval ATE/APC models were trained and 
 **Goal:** Complete the intelligence layer and expose it.
 
 **NER**
-- [ ] Build brand gazetteer from product metadata; feature lexicon from ABSA
+- [x] Build per-review FEATURE lexicons from ABSA; use review-text heuristics for PRODUCT/BRAND candidates (Amazon product metadata has no brand/name fields)
 - [ ] `EntityRuler` patterns; weakly label sample
 - [ ] Annotate 200-300 reviews in Label Studio; export JSONL
 - [ ] Train spaCy NER; compare ruler-only vs. trained on gold test
+
+**Phase 3A: NER data preparation**
+- [x] Implement seeded TRAIN/VAL-only sampling, weak Label Studio pre-annotations/config, export-to-DocBin converter, split manifest/data card, and agreement helper
+- [ ] Generate the real annotation import and Label Studio export; complete human annotation and NER train/dev/test conversion
 
 **Topics**
 - [ ] BERTopic on negative reviews; tune cluster size

@@ -72,11 +72,13 @@ Inference on unseen Amazon text: run ATE, then APC per extracted term. Normalize
 ### 2.3 NER (PRODUCT, BRAND, FEATURE)
 
 - **Problem:** no public gold labels for these classes on reviews
+- **Available Amazon fields:** `parent_asin`, `text`, `rating`, and `timestamp`; no brand or product-name metadata is available or planned for download.
 - **Approach:**
-  1. `EntityRuler` with patterns: brand gazetteer (from product metadata `brand` field), product-name patterns, feature lexicon (from ABSA aspects)
-  2. Weakly label a larger sample using the ruler
-  3. Hand-annotate 200-300 reviews (Label Studio), split 150 train / 50 dev / 100 test
-  4. Train spaCy `ner` on weak + gold labels; compare ruler-only vs. trained
+  1. Build a feature lexicon from ABSA aspects and weak BRAND/PRODUCT candidates from capitalization heuristics in review text; no metadata-backed gazetteer is used.
+  2. Sample 300 reviews only from sentiment train and validation exports, balanced across the configured categories, excluding the sentiment gold review IDs.
+  3. Pre-annotate matching ABSA terms as FEATURE and send weak predictions to Label Studio for correction.
+  4. Hand-annotate the sample and split it by `review_id` into 150 train / 50 dev / 100 NER test reviews.
+  5. Convert completed annotations to spaCy DocBin and report entity counts per label and split.
 - Metrics: entity-level precision/recall/F1 per label on the gold test set
 
 ### 2.4 Topic Modeling
