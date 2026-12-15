@@ -73,17 +73,26 @@ Implementation note: DistilBERT and the SemEval ATE/APC models were trained and 
 **NER**
 - [x] Build per-review FEATURE lexicons from ABSA; use review-text heuristics for PRODUCT/BRAND candidates (Amazon product metadata has no brand/name fields)
 - [ ] `EntityRuler` patterns; weakly label sample
-- [ ] Annotate 200-300 reviews in Label Studio; export JSONL
-- [ ] Train spaCy NER; compare ruler-only vs. trained on gold test
+- [x] Annotate 200-300 reviews in Label Studio; export JSON
+- [x] Train spaCy NER; compare rules-only vs. trained on gold test
 
 **Phase 3A: NER data preparation**
 - [x] Implement seeded TRAIN/VAL-only sampling, weak Label Studio pre-annotations/config, export-to-DocBin converter, split manifest/data card, and agreement helper
-- [ ] Generate the real annotation import and Label Studio export; complete human annotation and NER train/dev/test conversion
+- [x] Generate the real annotation import and Label Studio export; complete human annotation and NER train/dev/test conversion
+
+**Phase 3B: NER models and evaluation**
+- [x] Implement shared entity-level exact/relaxed metrics, review-bootstrap confidence intervals, predictions, error analysis, atomic outputs, and MLflow logging
+- [x] Evaluate the weak-suggestion rules baseline and train/evaluate five spaCy seeds on the current DocBins
+- [ ] Fine-tune the transformer variant; implementation/configuration is ready, but this environment has no cached bert-base-uncased checkpoint
 
 **Topics**
-- [ ] BERTopic on negative reviews; tune cluster size
-- [ ] Reduce and label topics; compute coherence
-- [ ] Save topic model and per-review topic assignments
+- [ ] Fit BERTopic on negative TRAIN/VAL reviews and inspect min-topic-size diagnostics
+- [ ] Review topic samples, assign human-readable labels, and compute c_v coherence when gensim is available
+- [ ] Save the selected topic model and per-review topic assignments
+
+**Phase 3C: topic pipeline implementation**
+- [x] Implement seeded balanced negative-review sampling, batched ID-hash embedding cache, configured BERTopic pipeline, topic metrics and grid, atomic outputs, and blind review sampling; synthetic tests pass
+- [ ] Run the real pipeline on the configured TRAIN/VAL data and inspect the resulting topic grid and review samples
 
 **API**
 - [ ] FastAPI app with lifespan model loading

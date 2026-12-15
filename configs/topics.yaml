@@ -1,11 +1,35 @@
 seed: 42
-data:
-  input_path: data/processed/negative_reviews.parquet
-  text_col: text
+sampling:
+  categories:
+    - Electronics
+    - Home_and_Kitchen
+    - Beauty_and_Personal_Care
+  max_reviews: 30000
+  min_tokens: 5
+embedding:
+  batch_size: 64
 model:
-  min_topic_size: 15
-  nr_topics: auto
-mlflow:
-  tracking_uri: sqlite:///mlflow.db
-  experiment: topics
-  run_name: negative-topics-v1
+  embedding_model: sentence-transformers/all-MiniLM-L6-v2
+  device: cuda
+  min_topic_size: 30
+  n_neighbors: 15
+  n_components: 5
+  target_topic_count: 20
+diagnostics:
+  min_topic_sizes: [15, 30, 50]
+reporting:
+  top_n_words: 10
+  representative_review_count: 5
+review_sample:
+  largest_topic_count: 20
+  sample_per_topic: 10
+data:
+  train_path: data/export/train.parquet
+  val_path: data/export/val.parquet
+  embedding_cache_dir: data/insights
+output:
+  assignments_path: data/insights/topics.parquet
+  summary_path: data/insights/topic_summary.csv
+  grid_path: data/insights/topic_grid.csv
+  metrics_path: data/insights/topic_metrics.json
+  review_sample_path: data/insights/topic_review_sample.csv
