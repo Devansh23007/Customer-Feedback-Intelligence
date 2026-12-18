@@ -1,6 +1,6 @@
 param(
     [Parameter(Mandatory = $true, Position = 0)]
-    [ValidateSet('setup', 'lint', 'test', 'data', 'train-baseline', 'serve')]
+    [ValidateSet('setup', 'lint', 'test', 'data', 'train-baseline', 'serve', 'dashboard')]
     [string]$Target
 )
 
@@ -48,7 +48,12 @@ switch ($Target) {
         exit $LASTEXITCODE
     }
     'serve' {
-        Write-Output 'Not implemented until Phase 3'
-        exit 0
+        $env:HF_HUB_OFFLINE = '1'
+        & (& $VenvTool 'uvicorn') cfip.serving.app:app --host 127.0.0.1 --port 8000
+        exit $LASTEXITCODE
+    }
+    'dashboard' {
+        & (& $VenvTool 'streamlit') run dashboard/app.py
+        exit $LASTEXITCODE
     }
 }

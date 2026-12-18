@@ -1,0 +1,16 @@
+seed: 42
+top_aspects_for_examples: 40
+examples_per_group: 5
+max_example_chars: 400
+data:
+  processed_train_path: data/processed/train.parquet
+  processed_val_path: data/processed/val.parquet
+  export_train_path: data/export/train.parquet
+  export_val_path: data/export/val.parquet
+  aspects_normalized_path: data/insights/aspects_normalized.parquet
+  aspect_summary_path: data/insights/aspect_summary.parquet
+  topics_path: data/insights/topics.parquet
+  topic_summary_path: data/insights/topic_summary.csv
+  results_dir: docs/results
+output:
+  dir: data/insights/dashboard

@@ -1,0 +1,26 @@
+seed: 42
+host: 127.0.0.1
+port: 8000
+device: auto
+offline: true
+cleaning:
+  punctuation_cap: 3
+limits:
+  max_text_chars: 2000
+  max_batch: 100
+models:
+  sentiment:
+    dir: models/sentiment/distilbert/best_model
+    max_length: 128
+  absa:
+    ate_dir: models/absa/ate/best_model
+    apc_dir: models/absa/apc/best_model
+    ate_max_length: 256
+    apc_max_length: 256
+    ate_batch_size: 32
+    apc_batch_size: 64
+  ner:
+    enabled: true
+    dir: models/ner/transformer/seed_29/best_model
+    max_length: 128
+    batch_size: 16

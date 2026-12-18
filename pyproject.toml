@@ -85,6 +85,18 @@ module = [
   "pandas",
   "pandas.*",
   "sklearn.*",
+  "fastapi",
+  "fastapi.*",
+  "starlette",
+  "starlette.*",
+  "uvicorn",
+  "uvicorn.*",
+  "httpx",
+  "httpx.*",
+  "streamlit",
+  "streamlit.*",
+  "plotly",
+  "plotly.*",
 ]
 ignore_missing_imports = true
 

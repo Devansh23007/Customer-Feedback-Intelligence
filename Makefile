@@ -1,4 +1,4 @@
-.PHONY: setup lint test data train-baseline serve
+.PHONY: setup lint test data train-baseline serve dashboard
 PYTHON ?= python
 
 ifeq ($(OS),Windows_NT)
@@ -30,4 +30,7 @@ train-baseline:
 	$(VENV_BIN)/python -m cfip.models.baseline --config configs/sentiment_baseline.yaml
 
 serve:
-	@echo Not implemented until Phase 3
+	HF_HUB_OFFLINE=1 $(VENV_BIN)/uvicorn cfip.serving.app:app --host 127.0.0.1 --port 8000
+
+dashboard:
+	$(VENV_BIN)/streamlit run dashboard/app.py

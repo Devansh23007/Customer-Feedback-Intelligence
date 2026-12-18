@@ -95,11 +95,11 @@ Implementation note: DistilBERT and the SemEval ATE/APC models were trained and 
 - [x] Run the real pipeline on the configured TRAIN/VAL data and inspect the resulting topic grid and review samples
 
 **API**
-- [ ] FastAPI app with lifespan model loading
-- [ ] `/analyze`, `/batch`, `/health`, `/models`
-- [ ] Pydantic schemas, error handling, request-ID logging
-- [ ] API tests (happy path, validation, batch limit)
-- [ ] Latency benchmark (p50/p95, CPU)
+- [x] FastAPI app with lifespan model loading
+- [x] `/analyze`, `/batch`, `/health`, `/models`
+- [x] Pydantic schemas, error handling, request-ID logging
+- [x] API tests (happy path, validation, batch limit)
+- [x] Latency benchmark (p50/p95, CPU)
 
 **Deliverables:** NER model, topic model, running API, API tests
 **Exit criteria:** `/analyze` returns sentiment + aspects + entities; p95 latency < 500 ms or an optimization note (e.g., quantization) is logged
@@ -110,9 +110,9 @@ Implementation note: DistilBERT and the SemEval ATE/APC models were trained and 
 
 **Goal:** A usable, shippable product.
 
-- [ ] Precompute insights: sentiment trends, aspect aggregates, topic stats -> `data/insights/`
-- [ ] Streamlit pages: Overview, Aspects, Topics, Try it, Models
-- [ ] Wire "Try it" to the API
+- [x] Precompute insights: sentiment trends, aspect aggregates, topic stats -> `data/insights/`
+- [x] Streamlit pages: Overview, Aspects, Topics, Try it, Models
+- [x] Wire "Try it" to the API
 - [ ] Dockerfiles for API and dashboard; `docker-compose.yml`
 - [ ] Integration test: compose up -> health -> sample request
 - [ ] Capture screenshots / short demo GIF

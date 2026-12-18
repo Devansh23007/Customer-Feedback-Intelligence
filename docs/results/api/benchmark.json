@@ -1,0 +1,28 @@
+{
+  "date": "2026-12-18",
+  "hardware": "NVIDIA GeForce RTX 3050 6GB Laptop GPU",
+  "calls": 50,
+  "batch_size": 100,
+  "ner_enabled": false,
+  "runs": [
+    {
+      "device": "cuda",
+      "startup_seconds": 20.84,
+      "total_gpu_memory_used_mib": 1886,
+      "analyze_p50_ms": 72.66,
+      "analyze_p95_ms": 249.98,
+      "batch_100_ms": 5616.65
+    },
+    {
+      "device": "cpu",
+      "startup_seconds": 23.48,
+      "total_gpu_memory_used_mib": null,
+      "analyze_p50_ms": 250.65,
+      "analyze_p95_ms": 2296.77,
+      "batch_100_ms": null
+    }
+  ],
+  "prd_cpu_p95_target_ms": 500,
+  "prd_cpu_p95_met": false,
+  "limitations": "Single run, sequential calls, one machine; per-PID GPU memory unavailable under Windows WDDM so total GPU memory used is reported."
+}
