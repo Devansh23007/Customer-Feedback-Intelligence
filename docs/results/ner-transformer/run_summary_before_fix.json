@@ -1,0 +1,450 @@
+{
+  "variant": "transformer",
+  "config": {
+    "variant": "transformer",
+    "seeds": [
+      13,
+      29,
+      42,
+      71,
+      101
+    ],
+    "seed": 42,
+    "data": {
+      "docbin_paths": {
+        "train": "data/ner/train.spacy",
+        "dev": "data/ner/dev.spacy",
+        "test": "data/ner/test.spacy"
+      },
+      "weak_import_path": "data/ner/label_studio_import.json"
+    },
+    "model": {
+      "name": "bert-base-uncased",
+      "max_length": 128
+    },
+    "output_dir": "models/ner/transformer",
+    "training": {
+      "epochs": 30,
+      "batch_size": 4,
+      "gradient_accumulation_steps": 1,
+      "learning_rate": 5e-05,
+      "early_stopping_patience": 8,
+      "fp16": true,
+      "smoke_review_count": null
+    },
+    "evaluation": {
+      "bootstrap_resamples": 1000,
+      "confidence_level": 0.95,
+      "minimum_iou": 0.5
+    },
+    "mlflow": {
+      "tracking_uri": "sqlite:///mlflow.db",
+      "experiment": "ner-models",
+      "run_name": "ner-transformer-v1"
+    }
+  },
+  "seeds": [
+    13,
+    29,
+    42,
+    71,
+    101
+  ],
+  "best_seed_on_dev": 13,
+  "data_file_hashes": {
+    "train": "f59d3c8411a973ffd397ad83056d2b227b752e8ed6866be32bdf2abb10cc74f0",
+    "dev": "f7c1b2ddda6114d780143cb2799ff93aaff7766bbd60c0ac181c0d0363cd8a5c"
+  },
+  "library_versions": {
+    "spacy": "3.8.18",
+    "torch": "2.15.0+cu132",
+    "transformers": "5.26.0",
+    "numpy": "2.4.6",
+    "pandas": "3.1.2",
+    "mlflow": "3.18.0"
+  },
+  "gpu_name": "NVIDIA GeForce RTX 3050 6GB Laptop GPU",
+  "train_time_seconds": 600.9124146000249,
+  "seed_results": {
+    "13": {
+      "best_epoch": 11,
+      "dev": {
+        "per_label": {
+          "PRODUCT": {
+            "true_positives": 16,
+            "predicted": 39,
+            "support": 43,
+            "precision": 0.41025641025641024,
+            "recall": 0.37209302325581395,
+            "f1": 0.3902439024390244,
+            "f1_bootstrap_ci": [
+              0.25,
+              0.5185425685425686
+            ]
+          },
+          "BRAND": {
+            "true_positives": 5,
+            "predicted": 8,
+            "support": 14,
+            "precision": 0.625,
+            "recall": 0.35714285714285715,
+            "f1": 0.45454545454545453,
+            "f1_bootstrap_ci": [
+              0.2496323529411768,
+              0.6316985645933013
+            ]
+          },
+          "FEATURE": {
+            "true_positives": 28,
+            "predicted": 100,
+            "support": 73,
+            "precision": 0.28,
+            "recall": 0.3835616438356164,
+            "f1": 0.3236994219653179,
+            "f1_bootstrap_ci": [
+              0.21426565008025683,
+              0.44327327327327326
+            ]
+          }
+        },
+        "micro": {
+          "true_positives": 49,
+          "predicted": 147,
+          "support": 130,
+          "precision": 0.3333333333333333,
+          "recall": 0.3769230769230769,
+          "f1": 0.3537906137184116,
+          "bootstrap_ci": [
+            0.2676044561684488,
+            0.4460531699877242
+          ],
+          "bootstrap_resamples": 1000,
+          "bootstrap_unit": "review"
+        },
+        "macro_f1": 0.3894962596499323,
+        "relaxed_overlap": {
+          "minimum_iou": 0.5,
+          "true_positives": 61,
+          "predicted": 147,
+          "support": 130,
+          "precision": 0.41496598639455784,
+          "recall": 0.46923076923076923,
+          "f1": 0.4404332129963899,
+          "f1_bootstrap_ci": [
+            0.35253384500586293,
+            0.5358825822547949
+          ]
+        },
+        "macro_f1_bootstrap_ci": [
+          0.29077860532553124,
+          0.48355119028206317
+        ]
+      },
+      "train_time_seconds": 120.19861580000725
+    },
+    "29": {
+      "best_epoch": 4,
+      "dev": {
+        "per_label": {
+          "PRODUCT": {
+            "true_positives": 11,
+            "predicted": 33,
+            "support": 43,
+            "precision": 0.3333333333333333,
+            "recall": 0.2558139534883721,
+            "f1": 0.2894736842105263,
+            "f1_bootstrap_ci": [
+              0.15906100478468901,
+              0.4383561643835616
+            ]
+          },
+          "BRAND": {
+            "true_positives": 3,
+            "predicted": 5,
+            "support": 14,
+            "precision": 0.6,
+            "recall": 0.21428571428571427,
+            "f1": 0.3157894736842105,
+            "f1_bootstrap_ci": [
+              0.0,
+              0.5
+            ]
+          },
+          "FEATURE": {
+            "true_positives": 30,
+            "predicted": 91,
+            "support": 73,
+            "precision": 0.32967032967032966,
+            "recall": 0.410958904109589,
+            "f1": 0.36585365853658536,
+            "f1_bootstrap_ci": [
+              0.2643623942745609,
+              0.4666766467065868
+            ]
+          }
+        },
+        "micro": {
+          "true_positives": 44,
+          "predicted": 129,
+          "support": 130,
+          "precision": 0.34108527131782945,
+          "recall": 0.3384615384615385,
+          "f1": 0.33976833976833976,
+          "bootstrap_ci": [
+            0.2568093385214008,
+            0.42754821519201486
+          ],
+          "bootstrap_resamples": 1000,
+          "bootstrap_unit": "review"
+        },
+        "macro_f1": 0.3237056054771074,
+        "relaxed_overlap": {
+          "minimum_iou": 0.5,
+          "true_positives": 51,
+          "predicted": 129,
+          "support": 130,
+          "precision": 0.3953488372093023,
+          "recall": 0.3923076923076923,
+          "f1": 0.3938223938223938,
+          "f1_bootstrap_ci": [
+            0.30880970809376385,
+            0.48671983678011677
+          ]
+        },
+        "macro_f1_bootstrap_ci": [
+          0.21381246153288372,
+          0.41881822333676555
+        ]
+      },
+      "train_time_seconds": 75.36973809998017
+    },
+    "42": {
+      "best_epoch": 14,
+      "dev": {
+        "per_label": {
+          "PRODUCT": {
+            "true_positives": 16,
+            "predicted": 49,
+            "support": 43,
+            "precision": 0.32653061224489793,
+            "recall": 0.37209302325581395,
+            "f1": 0.34782608695652173,
+            "f1_bootstrap_ci": [
+              0.22853896103896107,
+              0.4651550387596899
+            ]
+          },
+          "BRAND": {
+            "true_positives": 5,
+            "predicted": 9,
+            "support": 14,
+            "precision": 0.5555555555555556,
+            "recall": 0.35714285714285715,
+            "f1": 0.43478260869565216,
+            "f1_bootstrap_ci": [
+              0.22192982456140378,
+              0.5925925925925926
+            ]
+          },
+          "FEATURE": {
+            "true_positives": 23,
+            "predicted": 76,
+            "support": 73,
+            "precision": 0.3026315789473684,
+            "recall": 0.3150684931506849,
+            "f1": 0.3087248322147651,
+            "f1_bootstrap_ci": [
+              0.18516548463356974,
+              0.435948905109489
+            ]
+          }
+        },
+        "micro": {
+          "true_positives": 44,
+          "predicted": 134,
+          "support": 130,
+          "precision": 0.3283582089552239,
+          "recall": 0.3384615384615385,
+          "f1": 0.33333333333333337,
+          "bootstrap_ci": [
+            0.2426013330931364,
+            0.42308823529411765
+          ],
+          "bootstrap_resamples": 1000,
+          "bootstrap_unit": "review"
+        },
+        "macro_f1": 0.363777842622313,
+        "relaxed_overlap": {
+          "minimum_iou": 0.5,
+          "true_positives": 51,
+          "predicted": 134,
+          "support": 130,
+          "precision": 0.3805970149253731,
+          "recall": 0.3923076923076923,
+          "f1": 0.38636363636363635,
+          "f1_bootstrap_ci": [
+            0.3003571428571428,
+            0.47585541406311793
+          ]
+        },
+        "macro_f1_bootstrap_ci": [
+          0.26247499079575765,
+          0.4542664181057038
+        ]
+      },
+      "train_time_seconds": 135.31278959999327
+    },
+    "71": {
+      "best_epoch": 15,
+      "dev": {
+        "per_label": {
+          "PRODUCT": {
+            "true_positives": 15,
+            "predicted": 36,
+            "support": 43,
+            "precision": 0.4166666666666667,
+            "recall": 0.3488372093023256,
+            "f1": 0.379746835443038,
+            "f1_bootstrap_ci": [
+              0.23802521008403368,
+              0.5348919095971176
+            ]
+          },
+          "BRAND": {
+            "true_positives": 6,
+            "predicted": 8,
+            "support": 14,
+            "precision": 0.75,
+            "recall": 0.42857142857142855,
+            "f1": 0.5454545454545454,
+            "f1_bootstrap_ci": [
+              0.2857142857142857,
+              0.7777777777777777
+            ]
+          },
+          "FEATURE": {
+            "true_positives": 24,
+            "predicted": 82,
+            "support": 73,
+            "precision": 0.2926829268292683,
+            "recall": 0.3287671232876712,
+            "f1": 0.30967741935483867,
+            "f1_bootstrap_ci": [
+              0.18179079956188393,
+              0.43166577848832044
+            ]
+          }
+        },
+        "micro": {
+          "true_positives": 45,
+          "predicted": 126,
+          "support": 130,
+          "precision": 0.35714285714285715,
+          "recall": 0.34615384615384615,
+          "f1": 0.35156250000000006,
+          "bootstrap_ci": [
+            0.25425393380358113,
+            0.4541923216226005
+          ],
+          "bootstrap_resamples": 1000,
+          "bootstrap_unit": "review"
+        },
+        "macro_f1": 0.4116262667508073,
+        "relaxed_overlap": {
+          "minimum_iou": 0.5,
+          "true_positives": 53,
+          "predicted": 126,
+          "support": 130,
+          "precision": 0.42063492063492064,
+          "recall": 0.4076923076923077,
+          "f1": 0.41406250000000006,
+          "f1_bootstrap_ci": [
+            0.32930351543158937,
+            0.5065702864115079
+          ]
+        },
+        "macro_f1_bootstrap_ci": [
+          0.3070794795143192,
+          0.5226618407938337
+        ]
+      },
+      "train_time_seconds": 145.25927029998275
+    },
+    "101": {
+      "best_epoch": 5,
+      "dev": {
+        "per_label": {
+          "PRODUCT": {
+            "true_positives": 13,
+            "predicted": 33,
+            "support": 43,
+            "precision": 0.3939393939393939,
+            "recall": 0.3023255813953488,
+            "f1": 0.34210526315789475,
+            "f1_bootstrap_ci": [
+              0.2058634992458522,
+              0.47887323943661975
+            ]
+          },
+          "BRAND": {
+            "true_positives": 3,
+            "predicted": 4,
+            "support": 14,
+            "precision": 0.75,
+            "recall": 0.21428571428571427,
+            "f1": 0.3333333333333333,
+            "f1_bootstrap_ci": [
+              0.0,
+              0.5555555555555556
+            ]
+          },
+          "FEATURE": {
+            "true_positives": 30,
+            "predicted": 108,
+            "support": 73,
+            "precision": 0.2777777777777778,
+            "recall": 0.410958904109589,
+            "f1": 0.3314917127071823,
+            "f1_bootstrap_ci": [
+              0.22640947888589397,
+              0.4324324324324324
+            ]
+          }
+        },
+        "micro": {
+          "true_positives": 46,
+          "predicted": 145,
+          "support": 130,
+          "precision": 0.31724137931034485,
+          "recall": 0.35384615384615387,
+          "f1": 0.3345454545454546,
+          "bootstrap_ci": [
+            0.24897038758906467,
+            0.4179495779529319
+          ],
+          "bootstrap_resamples": 1000,
+          "bootstrap_unit": "review"
+        },
+        "macro_f1": 0.3356434363994701,
+        "relaxed_overlap": {
+          "minimum_iou": 0.5,
+          "true_positives": 54,
+          "predicted": 145,
+          "support": 130,
+          "precision": 0.3724137931034483,
+          "recall": 0.4153846153846154,
+          "f1": 0.39272727272727276,
+          "f1_bootstrap_ci": [
+            0.313415196743555,
+            0.4710664092664092
+          ]
+        },
+        "macro_f1_bootstrap_ci": [
+          0.23165669916054268,
+          0.42677978200560296
+        ]
+      },
+      "train_time_seconds": 83.93581200001063
+    }
+  }
+}

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 from typing import Any
 
@@ -122,6 +123,60 @@ def test_class_bio_conversion_round_trip_uses_ate_offsets(tmp_path: Path) -> Non
     assert ner_eval._decode_tags(tags, encoded["word_spans"]) == row["entities"]
 
 
+def test_tiny_random_bert_learns_non_o_entities(tmp_path: Path) -> None:
+    torch = pytest.importorskip("torch")
+    transformers = pytest.importorskip("transformers")
+    vocab = tmp_path / "vocab.txt"
+    vocab.write_text(
+        "[PAD]\n[UNK]\n[CLS]\n[SEP]\n[MASK]\nsony\ncamera\nbattery\nlife\ngood\n",
+        encoding="utf-8",
+    )
+    tokenizer = transformers.BertTokenizerFast(vocab=str(vocab), do_lower_case=True)
+    torch.manual_seed(7)
+    model_config = transformers.BertConfig(
+        vocab_size=tokenizer.vocab_size,
+        hidden_size=32,
+        num_hidden_layers=1,
+        num_attention_heads=2,
+        intermediate_size=64,
+        max_position_embeddings=32,
+        hidden_dropout_prob=0.0,
+        attention_probs_dropout_prob=0.0,
+        num_labels=len(ner_eval.BIO_LABELS),
+        id2label=ner_eval.ID_TO_BIO,
+        label2id=ner_eval.BIO_TO_ID,
+    )
+    model = transformers.BertForTokenClassification(model_config)
+    rows = [
+        _row("r1", "sony camera good", [(0, 4, "BRAND"), (5, 11, "PRODUCT")]),
+        _row("r2", "battery life good", [(0, 12, "FEATURE")]),
+        _row("r3", "sony battery", [(0, 4, "BRAND"), (5, 12, "FEATURE")]),
+        _row("r4", "camera sony", [(0, 6, "PRODUCT"), (7, 11, "BRAND")]),
+    ]
+    examples = ner_eval._docs_to_examples(rows, tokenizer, 32)
+    assert any(
+        label >= 0 and label != ner_eval.BIO_TO_ID["O"]
+        for example in examples
+        for label in example["labels"]
+    )
+    optimizer = torch.optim.AdamW(model.parameters(), lr=0.02)
+    model.train()
+    for _epoch in range(35):
+        optimizer.zero_grad(set_to_none=True)
+        batch = ner_eval._pad_batch(examples, tokenizer, torch)
+        loss = model(**batch).loss
+        loss.backward()
+        optimizer.step()
+    predicted = ner_eval._torch_predict(
+        model, tokenizer, rows, torch=torch, batch_size=4, max_length=32
+    )
+    assert any(row["entities"] for row in predicted)
+    assert (
+        ner_eval.evaluate_entities(rows, predicted, bootstrap_resamples=0, seed=7)["micro"]["f1"]
+        > 0.0
+    )
+
+
 def test_training_path_never_loads_test_without_eval_flag(tmp_path: Path, monkeypatch) -> None:
     train_rows = [_row("train", "Sony", [(0, 4, "BRAND")])]
     dev_rows = [_row("dev", "camera", [(0, 6, "PRODUCT")])]
@@ -189,3 +244,74 @@ def test_bootstrap_empty_or_mismatched_review_ids_are_handled() -> None:
     assert metrics["micro"]["bootstrap_ci"] == [1.0, 1.0]
     with pytest.raises(ValueError, match="review_id sets differ"):
         ner_eval.evaluate_entities([row], [], bootstrap_resamples=0, seed=1)
+
+
+def test_tiny_model_and_batch_use_selected_device(tmp_path: Path) -> None:
+    torch = pytest.importorskip("torch")
+    transformers = pytest.importorskip("transformers")
+    selected = ner_eval._select_device(torch)
+    expected_type = "cuda" if torch.cuda.is_available() else "cpu"
+    assert selected.type == expected_type
+    vocab = tmp_path / "vocab.txt"
+    vocab.write_text("[PAD]\n[UNK]\n[CLS]\n[SEP]\n[MASK]\nsony\ncamera\n", encoding="utf-8")
+    tokenizer = transformers.BertTokenizerFast(vocab=str(vocab), do_lower_case=True)
+    model_config = transformers.BertConfig(
+        vocab_size=tokenizer.vocab_size,
+        hidden_size=16,
+        num_hidden_layers=1,
+        num_attention_heads=2,
+        intermediate_size=32,
+        max_position_embeddings=32,
+        num_labels=len(ner_eval.BIO_LABELS),
+    )
+    model = transformers.BertForTokenClassification(model_config).to(selected)
+    assert all(param.device.type == selected.type for param in model.parameters())
+    rows = [_row("r1", "sony camera", [(0, 4, "BRAND")])]
+    examples = ner_eval._docs_to_examples(rows, tokenizer, 32)
+    batch = {
+        key: value.to(selected)
+        for key, value in ner_eval._pad_batch(examples, tokenizer, torch).items()
+    }
+    assert all(value.device.type == selected.type for value in batch.values())
+    predicted = ner_eval._torch_predict(
+        model, tokenizer, examples, torch=torch, batch_size=2, max_length=32
+    )
+    assert len(predicted) == 1
+
+
+def test_configure_hf_offline_sets_env_and_missing_cache_gives_clear_error(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.delenv("HF_HUB_OFFLINE", raising=False)
+    assert ner_eval._configure_hf_offline({"model": {"offline": False}}) is False
+    assert "HF_HUB_OFFLINE" not in os.environ
+    assert ner_eval._configure_hf_offline({"model": {"offline": True}}) is True
+    assert os.environ["HF_HUB_OFFLINE"] == "1"
+
+    pytest.importorskip("torch")
+    transformers = pytest.importorskip("transformers")
+
+    def raise_missing(*_args: Any, **_kwargs: Any) -> Any:
+        raise OSError("not in cache")
+
+    monkeypatch.setattr(transformers.AutoTokenizer, "from_pretrained", raise_missing)
+    config = {
+        "model": {"name": "missing/model-id", "max_length": 32, "offline": True},
+        "training": {
+            "epochs": 1,
+            "batch_size": 2,
+            "gradient_accumulation_steps": 1,
+            "learning_rate": 1e-4,
+            "early_stopping_patience": 1,
+            "fp16": False,
+        },
+        "evaluation": {"minimum_iou": 0.5},
+        "output_dir": str(tmp_path / "out"),
+    }
+    with pytest.raises(OSError, match=r"model\.offline: false"):
+        ner_eval._train_transformer_seed(
+            config,
+            [_row("r1", "sony", [(0, 4, "BRAND")])],
+            [_row("r2", "camera", [(0, 6, "PRODUCT")])],
+            seed=42,
+        )

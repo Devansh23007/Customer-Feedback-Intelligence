@@ -1,0 +1,73 @@
+{
+  "per_label": {
+    "PRODUCT": {
+      "true_positives": 13,
+      "predicted": 14,
+      "support": 64,
+      "precision": 0.9285714285714286,
+      "recall": 0.203125,
+      "f1": 0.3333333333333333,
+      "f1_bootstrap_ci": [
+        0.15151515151515152,
+        0.495049504950495
+      ]
+    },
+    "BRAND": {
+      "true_positives": 11,
+      "predicted": 63,
+      "support": 21,
+      "precision": 0.1746031746031746,
+      "recall": 0.5238095238095238,
+      "f1": 0.2619047619047619,
+      "f1_bootstrap_ci": [
+        0.12496141975308649,
+        0.41310700169395814
+      ]
+    },
+    "FEATURE": {
+      "true_positives": 28,
+      "predicted": 35,
+      "support": 165,
+      "precision": 0.8,
+      "recall": 0.1696969696969697,
+      "f1": 0.28,
+      "f1_bootstrap_ci": [
+        0.09661669165417294,
+        0.44698679028552674
+      ]
+    }
+  },
+  "micro": {
+    "true_positives": 52,
+    "predicted": 112,
+    "support": 250,
+    "precision": 0.4642857142857143,
+    "recall": 0.208,
+    "f1": 0.287292817679558,
+    "bootstrap_ci": [
+      0.18016285516285516,
+      0.39721467555362355
+    ],
+    "bootstrap_resamples": 1000,
+    "bootstrap_unit": "review"
+  },
+  "macro_f1": 0.29174603174603175,
+  "relaxed_overlap": {
+    "minimum_iou": 0.5,
+    "true_positives": 53,
+    "predicted": 112,
+    "support": 250,
+    "precision": 0.4732142857142857,
+    "recall": 0.212,
+    "f1": 0.292817679558011,
+    "f1_bootstrap_ci": [
+      0.18448698547215497,
+      0.40471644042232285
+    ]
+  },
+  "macro_f1_bootstrap_ci": [
+    0.19514688967982768,
+    0.37473558438005067
+  ],
+  "note": "BRAND gold labels are mostly unchanged weak suggestions, so the rules-only BRAND baseline is optimistic."
+}

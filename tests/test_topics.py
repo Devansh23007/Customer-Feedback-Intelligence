@@ -217,7 +217,13 @@ def test_topic_review_sample_has_ten_blind_rows_for_each_largest_topic() -> None
                     "text": "review text",
                 }
             )
-            assignment_rows.append({"review_id": review_id, "topic_id": topic_id})
+            assignment_rows.append(
+                {
+                    "review_id": review_id,
+                    "category": CATEGORIES[index % len(CATEGORIES)],
+                    "topic_id": topic_id,
+                }
+            )
 
     sample = create_topic_review_sample(
         pd.DataFrame(assignment_rows),

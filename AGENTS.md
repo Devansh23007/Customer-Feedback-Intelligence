@@ -1,141 +1,175 @@
 # AGENTS.md
 
-Instructions for Codex (and any AI coding agent) working in the **Customer Feedback Intelligence Platform** (`cfip`) repo. This file is the entry point: it tells you what documents exist, what each one is for, and when to read it.
+Rules for AI coding agents (Antigravity, Codex, others) working in the **Customer Feedback Intelligence Platform** (`cfip`) repo. Antigravity loads this file as an always-on rule, so keep it short and exact.
 
 **One-liner:** NLP platform that turns reviews into sentiment, aspects, entities, and complaint topics, served via FastAPI and a Streamlit dashboard.
 
----
-
-## 1. Start Here (every session)
-
-Do these in order before writing any code:
-
-1. Read `MEMORY.md`: current phase, last task, next task, blockers, decisions, results so far.
-2. Read `RULES.md`: conventions you must follow (skim if you read it last session and nothing changed).
-3. Open `PHASES.md` and find the current phase from `MEMORY.md`. Work only on that phase's tasks.
-4. Read the doc sections listed in the routing table below for your specific task.
-
-Before ending a session, update `MEMORY.md` (status, results, decisions, next steps).
+This file works with or without the Ponytail and Caveman plugins. Everything the plugins would add is spelled out below.
 
 ---
 
-## 2. Document Map
+## 1. Start here
 
-| File | What it contains | Authority |
-|------|------------------|-----------|
-| `AGENTS.md` | This file: index and reading guide | Entry point |
-| `MEMORY.md` | Live status, decisions log, environment, data notes, results log, lessons, handoff template | Source of truth for **current state** |
-| `RULES.md` | Workflow, code style, data/ML/API/dashboard/testing/git/doc rules, agent rules, definition of done | Source of truth for **how to work** |
-| `PRD.md` | Goals, non-goals, personas, functional requirements (FR-1..FR-18), NFRs, success metrics, scope tiers, risks | Source of truth for **what to build** |
-| `ARCHITECTURE.md` | System diagram, components, tech stack, data layout and schema, repo structure, deployment, architectural decisions | Source of truth for **how it fits together** |
-| `DESIGN.md` | Data cleaning steps, model configs, API contracts, dashboard pages, evaluation plan, config examples, testing plan, model card template | Source of truth for **detailed specs** |
-| `PHASES.md` | Phases 0-5 with tasks, deliverables, and exit criteria; stretch backlog; cut order | Source of truth for **order of work** |
-
-**Conflict resolution:** `RULES.md` > `PRD.md` > `ARCHITECTURE.md` > `DESIGN.md` > `PHASES.md`. If two docs disagree, follow the higher one, then fix the lower one in the same change and note it in `MEMORY.md`.
+1. Read `MEMORY.md` (current state, decisions, results).
+2. Read `RULES.md` (conventions).
+3. Read only the doc sections your task needs (routing table, Sec 4).
+4. Several agents have edited this repo. Do not trust earlier work: read every file you touch before changing it.
 
 ---
 
-## 3. When to Read What
+## 2. How to write code: Ponytail ladder
 
-| If your task is... | Read first | Then |
-|--------------------|-----------|------|
-| Starting any session | `MEMORY.md` | `RULES.md`, `PHASES.md` (current phase) |
-| Setting up repo, tooling, CI | `PHASES.md` Phase 0 | `ARCHITECTURE.md` Sec 8 (repo structure), `RULES.md` Sec 2, 8, 9 |
-| Downloading or cleaning data | `DESIGN.md` Sec 1 | `ARCHITECTURE.md` Sec 3 (schema), `RULES.md` Sec 3 |
-| Splitting data | `DESIGN.md` Sec 1.4 | `RULES.md` Sec 3 (group split, no leakage) |
-| EDA | `PHASES.md` Phase 1 | `DESIGN.md` Sec 1 |
-| Baseline sentiment model | `DESIGN.md` Sec 2.1 | `RULES.md` Sec 4, 5 |
-| Fine-tuning transformers | `DESIGN.md` Sec 2.1, 6 | `RULES.md` Sec 4, 5; `PHASES.md` Phase 2 |
-| ABSA | `DESIGN.md` Sec 2.2 | `ARCHITECTURE.md` Sec 4 |
-| NER | `DESIGN.md` Sec 2.3 | `PRD.md` risks (no gold labels); `PHASES.md` Phase 3 |
-| Topic modeling | `DESIGN.md` Sec 2.4 | `PHASES.md` Phase 3 |
-| Evaluation or error analysis | `DESIGN.md` Sec 5 | `RULES.md` Sec 4, 5 |
-| Logging experiments (MLflow) | `RULES.md` Sec 5 | `DESIGN.md` Sec 6 (config example) |
-| Building the API | `DESIGN.md` Sec 3 | `ARCHITECTURE.md` Sec 5; `RULES.md` Sec 6 |
-| Building the dashboard | `DESIGN.md` Sec 4 | `ARCHITECTURE.md` Sec 6; `RULES.md` Sec 7 |
-| Docker / deployment | `ARCHITECTURE.md` Sec 7 | `PHASES.md` Phase 4 |
-| Writing tests | `DESIGN.md` Sec 7 | `RULES.md` Sec 8 |
-| Writing a model card | `DESIGN.md` Sec 8 | `RULES.md` Sec 10 |
-| Writing README or report | `RULES.md` Sec 10 | `PHASES.md` Phase 5, `MEMORY.md` Sec 6 (real results) |
-| Adding a dependency or changing scope | `PRD.md` Sec 4, 11 | `RULES.md` Sec 1, 12; log in `MEMORY.md` |
-| Unsure what is in scope | `PRD.md` Sec 11 | Ask before building |
-| Making an architectural choice | `ARCHITECTURE.md` Sec 10 | Add a decision to `MEMORY.md` Sec 3 |
+Applies to feature work. Read the code the change touches and trace the real data flow first. Be lazy about the solution, never about reading. Then stop at the first rung that holds:
+
+1. Does this need to exist? If no, skip it.
+2. Is it already in this repo? Reuse it.
+3. Does the standard library do it? Use it.
+4. Does the platform or an installed dependency do it? Use it.
+5. Can it be one line? Write the line.
+6. Otherwise write the minimum that works.
+
+Never skip these, even under YAGNI (they are correctness, not extras):
+
+- Tests for new logic in `src/`, and type hints on public functions.
+- Config-driven values (no hardcoded paths, hyperparameters, model names).
+- Test-set isolation, split rules, seeds, atomic result writes (Sec 5).
+- Running ruff, mypy and pytest before saying a task is done.
+
+If this section conflicts with `RULES.md`, `RULES.md` wins.
+Plugin: `/ponytail [lite|full|ultra|off]` sets intensity. If the plugin and this section both load, follow the stricter one.
 
 ---
 
-## 4. Working Agreement (short version)
+## 3. How to reply: Caveman (lite)
 
-Full details are in `RULES.md`. The ones agents break most often:
+Applies to **chat replies only**. Short, blunt, no filler, no pleasantries, no restating the task. Default level is lite (drop filler, keep grammar). Owner can change the level word here: `lite`, `full`, `ultra`. Plugin: `/caveman [lite|full|ultra]`; the user saying "normal mode" or "stop caveman" turns it off.
 
-- **Never invent metrics.** Only report numbers from logged runs; cite the MLflow run ID in `MEMORY.md`.
-- **Baseline before transformers.** Same split, same metrics.
-- **Group split by `product_id`.** Never re-split inside a training script.
-- **Test set only for final evaluation.** Select models on validation macro-F1.
-- **No lowercasing or lemmatizing for transformer input.**
-- **No hardcoded paths or hyperparameters.** Use `configs/*.yaml`.
-- **Models load once at API startup**, never per request.
-- **Run `make lint test` and report the real output** before saying a task is done.
-- **Minimal diffs.** No drive-by refactors; no new dependencies without logging them.
-- **Stay in the current phase.** Extras go to the stretch backlog in `PHASES.md`.
+Caveman style does NOT apply to:
+
+- Code, comments, docstrings, commit messages, error messages, config files.
+- Docs (`*.md`, model cards, reports).
+- Commands, file paths, numbers, metric values, hashes: keep them byte-exact.
+- Warnings about data loss, test-set leakage, destructive actions, or security: write these in plain, complete sentences.
+
+Never drop bad news to stay short. Every reply must state, if true:
+
+- what was NOT run, skipped, or could not be verified;
+- any failing or flaky check, with the real output;
+- any assumption you made.
+
+Reply format (nothing else needed):
+
+1. What changed: files, one line each.
+2. Checks: real output of ruff, mypy, pytest (or "not run: reason").
+3. Commands the owner must run (exact, PowerShell).
+4. Unverified or risky items.
+
+Do not edit `MEMORY.md`, `PHASES.md` or other docs unless the task asks for it.
 
 ---
 
-## 5. Commands
+## 4. Document map and routing
 
-Targets are defined in Phase 0; confirm they exist in the `Makefile` before relying on them.
+| File | Purpose |
+|------|---------|
+| `MEMORY.md` | Current state, decisions, results log (owner updates it) |
+| `RULES.md` | How to work |
+| `PRD.md` | What to build |
+| `ARCHITECTURE.md` | How it fits together |
+| `DESIGN.md` | Detailed specs |
+| `PHASES.md` | Order of work |
+| `docs/results/` | Archived run summaries and metrics JSON (source for every reported number) |
+| `docs/model_cards/` | Sentiment, ABSA, NER cards |
+| `docs/absa.md` | ABSA pipeline, aspect normalization, overrides |
+| `docs/ner_annotation_guide.md` | NER label rules |
+| `docs/colab_training.md` | Colab GPU workflow |
+| `docs/data_ingestion.md`, `docs/eda_findings.md` | Data sources, EDA findings |
 
-```bash
-make setup                 # create env, install deps, install pre-commit
-./tasks.ps1 setup          # Windows equivalent
-make lint
-./tasks.ps1 lint
-make test
-./tasks.ps1 test
-make data                  # ingest, clean, and group-split configured data
-./tasks.ps1 data
-make train-baseline        # Phase 1 stub until implemented
-./tasks.ps1 train-baseline
-make serve                 # Phase 3 stub until implemented
-./tasks.ps1 serve
-docker compose up          # full stack (API, dashboard, MLflow)
+Conflicts: `RULES.md` > `PRD.md` > `ARCHITECTURE.md` > `DESIGN.md` > `PHASES.md`.
+
+| Task | Read |
+|------|------|
+| Data cleaning, splits | `DESIGN.md` Sec 1, `RULES.md` Sec 3 |
+| Sentiment models | `DESIGN.md` Sec 2.1, `RULES.md` Sec 4-5 |
+| ABSA, aspects | `DESIGN.md` Sec 2.2, `docs/absa.md` |
+| NER | `DESIGN.md` Sec 2.3, `docs/ner_annotation_guide.md` |
+| Topics | `DESIGN.md` Sec 2.4 |
+| API | `DESIGN.md` Sec 3, `ARCHITECTURE.md` Sec 5, `RULES.md` Sec 6 |
+| Dashboard | `DESIGN.md` Sec 4, `ARCHITECTURE.md` Sec 6, `RULES.md` Sec 7 |
+| Docker, CI | `ARCHITECTURE.md` Sec 7, `PHASES.md` Phase 4 |
+| Tests | `DESIGN.md` Sec 7, `RULES.md` Sec 8 |
+| Colab training | `docs/colab_training.md` |
+| Scope question | `PRD.md` Sec 4 and 11; ask before building |
+
+---
+
+## 5. Hard rules (agents break these most)
+
+- **Never invent metrics.** Only report numbers from run summaries or MLflow.
+- **Test data:** read only behind an explicit eval flag (`--eval-test`). Never tune on test. Do not add new test reads.
+- **Gold set:** the 300 sentiment gold reviews were sampled from the test partition, so gold and test results are not independent.
+- **Splits:** group split by `product_id`; never re-split inside a training script. Labels: rating 1-2 neg, 3 neu, 4-5 pos.
+- **Transformers:** no lowercasing, stemming or lemmatizing of input.
+- **Result files:** write to a temp file in the same folder, then rename. An interrupted run must not leave a half-written file.
+- **Seeds:** set via `src/cfip/utils/seed.py`.
+- **API (when built):** models load once at startup, never per request.
+- **CI installs only `.[dev]`.** Heavy libraries are optional: tests that need torch use `pytest.importorskip`; mypy must pass with and without the extras; do not use `cast()` (use explicit annotations, `str()` or `float()`).
+- **Never commit:** `data/`, `models/`, `mlflow.db`, `mlruns/`, `*.zip`, `*.tar.gz`, `data/ner/` (contains review text), tokens or secrets. GitHub rejects files over 100 MB.
+- **Frozen annotation files:** do not overwrite `data/ner/frozen/*` or any Label Studio export. `ner_prep --mode reannotate` overwrites its output files: do not run it without asking.
+- **No new dependencies** without saying so in the reply.
+
+---
+
+## 6. Environment and limits
+
+- Owner machine: Windows, PowerShell, Python 3.11 venv at `.venv`, RTX 3050 6 GB, `torch 2.15.0+cu132`. Ollama may hold VRAM; stop it before GPU jobs.
+- Large training runs on Colab T4. Colab is Python 3.13, so install with `--ignore-requires-python`. Keep output on Drive; `/content` is wiped on reset.
+- Antigravity runs on the owner's machine and can use the local RTX 3050. It may run tests, linters and training or evaluation commands when the task says so, but must not install packages, download models or datasets, or use the network without asking. Other agents (Codex) run in a sandbox with no GPU, network or installs: they write code and give the owner the command. Never claim a result you did not see.
+- Label Studio lives in its own env (`C:\tools\labelstudio`) and is not a project dependency.
+- Hugging Face downloads are rate-limited when unauthenticated. If needed the owner sets `HF_TOKEN` in the shell. Never write a token to a file.
+
+---
+
+## 7. Commands
+
+```powershell
+./tasks.ps1 setup | lint | test | data | train-baseline   # Windows
+make setup | lint | test | data | train-baseline          # make equivalent
+./tasks.ps1 serve                                          # stub until the API exists
+docker compose up                                          # full stack, when built
 ```
 
-The local MLflow tracking URI is `sqlite:///mlflow.db`; Compose persists its database and artifacts in a named volume.
+Module CLIs (all take `--config <yaml>`; evaluation on test needs `--eval-test`):
 
----
-
-## 6. Repo Layout (quick reference)
-
+```powershell
+python -m cfip.models.baseline            # sentiment baseline
+python -m cfip.models.transformer         # DistilBERT sentiment (--eval-test, --eval-gold, --resume)
+python -m cfip.data.semeval_absa          # SemEval ABSA data card
+python -m cfip.models.absa_ate            # aspect term extraction
+python -m cfip.models.absa_apc            # aspect polarity
+python -m cfip.models.absa_pipeline       # end-to-end ABSA eval
+python scripts/apply_absa_to_amazon.py    # aspects over Amazon reviews
+python -m cfip.features.aspect_normalize  # aspect clustering
+python -m cfip.data.ner_prep --mode prepare|convert|reannotate|agreement
+python -m cfip.models.ner_eval            # rules, spaCy, transformer NER
 ```
-configs/        YAML configs for data and each model
-src/cfip/       data/, features/, models/, evaluation/, serving/, utils/
-dashboard/      Streamlit app and pages
-notebooks/      EDA and error analysis (outputs stripped)
-tests/          unit, model, API, integration
-docs/           model cards, report, diagrams
-data/ models/   git-ignored artifacts
-```
 
-Full tree and rationale: `ARCHITECTURE.md` Sec 8.
+MLflow URI: `sqlite:///mlflow.db`.
 
 ---
 
-## 7. Definition of Done
+## 8. Definition of done
 
-A task is done only when all of these hold (details in `RULES.md` Sec 13):
+- Code runs, typed, linted, formatted.
+- Tests added or updated and passing.
+- Config-driven, no hardcoded values.
+- Model run logged to MLflow, summary written to the run folder.
+- Reply follows the format in Sec 3, including everything not run or not verified.
 
-- [ ] Code runs, typed, linted, formatted
-- [ ] Tests added or updated and passing
-- [ ] Config-driven, no hardcoded values
-- [ ] Experiment logged to MLflow (if model-related)
-- [ ] Relevant docs updated in the same change
-- [ ] `MEMORY.md` updated
+Doc and `MEMORY.md` updates happen only when the task asks for them.
 
 ---
 
-## 8. If Something Is Unclear
+## 9. If unclear
 
-1. Check the routing table above and read the listed sections.
-2. If docs are silent or conflicting, follow the conflict order in Section 2.
-3. If still ambiguous and the decision affects architecture, data splits, or scope, **stop and ask** rather than guessing.
-4. Record the question or resolution in `MEMORY.md` (Open Questions or Decisions).
+Follow the conflict order in Sec 4. If the decision affects architecture, data splits or scope, stop and ask. Do not guess.

@@ -10,6 +10,7 @@ data:
 model:
   name: bert-base-uncased
   max_length: 128
+  offline: true
 output_dir: models/ner/transformer_smoke
 training:
   epochs: 1

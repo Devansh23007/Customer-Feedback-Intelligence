@@ -1,0 +1,44 @@
+{
+  "variant": "rules",
+  "config": {
+    "variant": "rules",
+    "seed": 42,
+    "data": {
+      "docbin_paths": {
+        "train": "data/ner/train.spacy",
+        "dev": "data/ner/dev.spacy",
+        "test": "data/ner/test.spacy"
+      },
+      "weak_import_path": "data/ner/label_studio_import.json"
+    },
+    "output_dir": "models/ner/rules",
+    "evaluation": {
+      "bootstrap_resamples": 1000,
+      "confidence_level": 0.95,
+      "minimum_iou": 0.5
+    },
+    "mlflow": {
+      "tracking_uri": "sqlite:///mlflow.db",
+      "experiment": "ner-models",
+      "run_name": "ner-rules-v1"
+    }
+  },
+  "seeds": [
+    42
+  ],
+  "best_seed_on_dev": null,
+  "data_file_hashes": {
+    "test": "cede15034a22cd46a50cff45bfb6fef33b786d3aff21b84424f85f8b98469ef2"
+  },
+  "library_versions": {
+    "spacy": "3.8.18",
+    "torch": "2.15.0+cu132",
+    "transformers": "5.26.0",
+    "numpy": "2.4.6",
+    "pandas": "3.1.2",
+    "mlflow": "3.18.0"
+  },
+  "gpu_name": "NVIDIA GeForce RTX 3050 6GB Laptop GPU",
+  "train_time_seconds": 0.0,
+  "evaluation_time_seconds": 7.589177300003939
+}

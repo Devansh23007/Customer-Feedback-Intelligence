@@ -13,6 +13,17 @@ record its own run ID, that absence is stated rather than inferred.
 - `absa-end-to-end/end_to_end_metrics_test.json` — corrected row-scoped end-to-end test metrics; run `ed5a85d958e04fbf9ce9b0f8d92b7f55`.
 - `absa-end-to-end/end_to_end_metrics_test_before_fix.json` — superseded pre-fix end-to-end metrics; run `398bef7029f240b79bd6e4cb6b6dfb5d`.
 - `absa-end-to-end/metrics_test.json` — corrected end-to-end test metrics, same values as `end_to_end_metrics_test.json`; run `ed5a85d958e04fbf9ce9b0f8d92b7f55`.
+- `ner-rules/metrics_test.json` — NER rules-only test metrics; associated run `4733fa0fd9504d87a97e4b35626d5980` (no run ID field in JSON).
+- `ner-rules/metrics_test_pre_label_fix.json` — pre-label-fix NER rules-only test metrics archived before rerun (no run ID field in JSON).
+- `ner-rules/run_summary.json` — NER rules-only run summary; associated run `4733fa0fd9504d87a97e4b35626d5980` (no run ID field in JSON).
+- `ner-spacy/metrics_test.json` — 5-seed spaCy NER test metrics; associated aggregate test run `7aa9106d07a64272a7601aca2992d1a5` (no run ID field in JSON).
+- `ner-spacy/metrics_test_pre_label_fix.json` — pre-label-fix 5-seed spaCy NER test metrics archived before rerun (no run ID field in JSON).
+- `ner-spacy/metrics_val.json` — 5-seed spaCy NER dev metrics; per-seed runs `44b286b735204f54ae978abbefd72a0c` (13), `635536a0c8b54cc39b5b70d432d2de73` (29), `10bd3d073ea24c63acfab85e07eab821` (42), `bf19997004154699a9423c8d777ded3e` (71), `e86ce813c8724c878c413ce41055e701` (101) (no run ID field in JSON).
+- `ner-spacy/run_summary.json` — 5-seed spaCy NER run summary; associated aggregate test run `7aa9106d07a64272a7601aca2992d1a5` (no run ID field in JSON).
+- `ner-transformer/metrics_test.json` — 5-seed transformer NER test metrics; associated aggregate test run `cbf5d0cc6b3d48d9874d76ec8ca26b7a` (no run ID field in JSON).
+- `ner-transformer/metrics_val.json` — 5-seed transformer NER dev metrics; per-seed runs `298edd00d7964668874142e81fb0f4d0` (13), `de1713def35c497392e627c477a47195` (29), `6172ad85119b4a80b1baf79df622174a` (42), `6c413943f2054427bc5c2bb0cde096ad` (71), `5cd13a621d94463c945866220e8b6765` (101) (no run ID field in JSON).
+- `ner-transformer/run_summary.json` — 5-seed transformer NER run summary; associated aggregate test run `cbf5d0cc6b3d48d9874d76ec8ca26b7a` (no run ID field in JSON).
+- `ner-transformer/run_summary_before_fix.json` — earlier transformer NER run summary archived in `models/ner/transformer` (no run ID field in JSON).
 - `sentiment-baseline/best_params.json` — selected LinearSVC parameters and validation score; baseline test run `f8c7e20481d844249994f71419d0cbf8` is associated in MEMORY.md, but this JSON has no run ID field.
 - `sentiment-baseline/comparison_distilbert_gold.json` — paired gold comparison; compares baseline and DistilBERT results, but the JSON has no comparison-run ID.
 - `sentiment-baseline/comparison_distilbert_test.json` — paired test comparison; compares baseline and DistilBERT results, but the JSON has no comparison-run ID.

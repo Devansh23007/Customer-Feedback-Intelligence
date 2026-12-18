@@ -44,7 +44,7 @@ def main(export_path, report_path, out_path):
                 print("could not repair:", key, repr(text[v["start"] : v["end"]]))
                 continue
             print(
-                f"{v['labels'][0]:8s} {text[v['start']:v['end']]!r} -> {span.text!r}"
+                f"{v['labels'][0]:8s} {text[v['start'] : v['end']]!r} -> {span.text!r}"
                 f"  [{v['start']}:{v['end']} -> {span.start_char}:{span.end_char}]"
             )
             v["start"], v["end"], v["text"] = span.start_char, span.end_char, span.text

@@ -7,6 +7,7 @@ import hashlib
 import importlib
 import json
 import logging
+import os
 import random
 import shutil
 import tempfile
@@ -427,11 +428,37 @@ def _decode_tags(tags: list[int], word_spans: list[tuple[int, int]]) -> list[tup
     return entities
 
 
+def _select_device(torch: Any) -> Any:
+    """Select CUDA when available, otherwise CPU."""
+    return torch.device("cuda" if torch.cuda.is_available() else "cpu")
+
+
+def _configure_hf_offline(config: dict[str, Any]) -> bool:
+    """Enable HF_HUB_OFFLINE before importing transformers when model.offline is true."""
+    offline = bool(config.get("model", {}).get("offline", True))
+    if offline:
+        os.environ.setdefault("HF_HUB_OFFLINE", "1")
+    return offline
+
+
 def _torch_predict(
-    model: Any, tokenizer: Any, rows: list[dict[str, Any]], *, torch: Any, batch_size: int
+    model: Any,
+    tokenizer: Any,
+    rows: list[dict[str, Any]],
+    *,
+    torch: Any,
+    batch_size: int,
+    max_length: int | None = None,
 ) -> list[dict[str, Any]]:
     """Predict entities with a token classifier using ATE batch padding."""
-    examples = _docs_to_examples(rows, tokenizer, int(model.config.max_position_embeddings))
+    if rows and "input_ids" in rows[0]:
+        examples = rows
+    else:
+        examples = _docs_to_examples(
+            rows,
+            tokenizer,
+            max_length or int(model.config.max_position_embeddings),
+        )
     device = next(model.parameters()).device
     predictions = []
     model.eval()
@@ -525,16 +552,28 @@ def _train_spacy_seed(
     model_dir.parent.mkdir(parents=True, exist_ok=True)
     best_f1, best_metrics, best_epoch, wait = -1.0, {}, 0, 0
     best_bytes: bytes | None = None
+    mean_train_loss_by_epoch: list[float] = []
     started = time.perf_counter()
     for epoch in range(1, int(config["training"]["epochs"]) + 1):
         order = list(range(len(train_examples)))
         random.Random(seed + epoch).shuffle(order)
+        epoch_loss = 0.0
+        epoch_examples = 0
         for start in range(0, len(order), int(config["training"]["batch_size"])):
             batch = [
                 train_examples[index]
                 for index in order[start : start + int(config["training"]["batch_size"])]
             ]
-            nlp.update(batch, sgd=optimizer, drop=float(config["training"]["dropout"]))
+            losses: dict[str, float] = {}
+            nlp.update(
+                batch,
+                sgd=optimizer,
+                drop=float(config["training"]["dropout"]),
+                losses=losses,
+            )
+            epoch_loss += float(losses.get("ner", 0.0))
+            epoch_examples += len(batch)
+        mean_train_loss_by_epoch.append(epoch_loss / max(epoch_examples, 1))
         predicted = [
             {
                 **row,
@@ -563,7 +602,15 @@ def _train_spacy_seed(
         raise RuntimeError(f"spaCy NER training produced no checkpoint for seed {seed}")
     nlp.from_bytes(best_bytes)
     _atomic_model_dir(model_dir, lambda staging: nlp.to_disk(staging))
-    return model_dir, {"best_epoch": best_epoch, "dev": best_metrics}, time.perf_counter() - started
+    return (
+        model_dir,
+        {
+            "best_epoch": best_epoch,
+            "dev": best_metrics,
+            "mean_train_loss_by_epoch": mean_train_loss_by_epoch,
+        },
+        time.perf_counter() - started,
+    )
 
 
 def _train_transformer_seed(
@@ -573,26 +620,39 @@ def _train_transformer_seed(
     seed: int,
 ) -> tuple[Path, dict[str, Any], float]:
     """Fine-tune an offline cached transformer token classifier on one seed."""
+    offline = _configure_hf_offline(config)
     torch = importlib.import_module("torch")
     transformers = importlib.import_module("transformers")
     model_name = str(config["model"]["name"])
-    tokenizer = transformers.AutoTokenizer.from_pretrained(
-        model_name, use_fast=True, local_files_only=True
-    )
+    try:
+        tokenizer = transformers.AutoTokenizer.from_pretrained(
+            model_name, use_fast=True, local_files_only=offline
+        )
+    except OSError as exc:
+        raise OSError(
+            f"Model '{model_name}' is not in the local cache; "
+            f"run once with model.offline: false ({exc})"
+        ) from exc
     if not tokenizer.is_fast:
         raise ValueError("NER transformer requires a fast tokenizer")
     training = config["training"]
     max_length = int(config["model"]["max_length"])
     train_examples = _docs_to_examples(train_rows, tokenizer, max_length)
     dev_examples = _docs_to_examples(dev_rows, tokenizer, max_length)
-    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    model = transformers.AutoModelForTokenClassification.from_pretrained(
-        model_name,
-        num_labels=len(BIO_LABELS),
-        id2label=ID_TO_BIO,
-        label2id=BIO_TO_ID,
-        local_files_only=True,
-    )
+    device = _select_device(torch)
+    try:
+        model = transformers.AutoModelForTokenClassification.from_pretrained(
+            model_name,
+            num_labels=len(BIO_LABELS),
+            id2label=ID_TO_BIO,
+            label2id=BIO_TO_ID,
+            local_files_only=offline,
+        )
+    except OSError as exc:
+        raise OSError(
+            f"Model '{model_name}' is not in the local cache; "
+            f"run once with model.offline: false ({exc})"
+        ) from exc
     model.to(device)
     batch_size = int(training["batch_size"])
     accumulation = int(training["gradient_accumulation_steps"])
@@ -604,11 +664,18 @@ def _train_transformer_seed(
     model_dir.parent.mkdir(parents=True, exist_ok=True)
     best_f1, best_metrics, best_epoch, wait = -1.0, {}, 0, 0
     best_state: dict[str, Any] | None = None
+    mean_train_loss_by_epoch: list[float] = []
+    train_time_by_epoch: list[float] = []
+    dev_time_by_epoch: list[float] = []
     started = time.perf_counter()
-    for epoch in range(1, int(training["epochs"]) + 1):
+    total_epochs = int(training["epochs"])
+    for epoch in range(1, total_epochs + 1):
+        train_started = time.perf_counter()
         model.train()
         order = np.random.default_rng(seed + epoch).permutation(len(train_examples))
         optimizer.zero_grad(set_to_none=True)
+        epoch_loss = 0.0
+        epoch_examples = 0
         for batch_index, offset in enumerate(range(0, len(order), batch_size), start=1):
             batch_rows = [
                 train_examples[int(index)] for index in order[offset : offset + batch_size]
@@ -616,14 +683,28 @@ def _train_transformer_seed(
             batch = _pad_batch(batch_rows, tokenizer, torch)
             batch = {key: value.to(device) for key, value in batch.items()}
             with torch.amp.autocast(device_type=device.type, enabled=fp16):
-                loss = model(**batch).loss / accumulation
+                raw_loss = model(**batch).loss
+                loss = raw_loss / accumulation
+            batch_count = len(batch_rows)
+            epoch_loss += float(raw_loss.detach().float().cpu()) * batch_count
+            epoch_examples += batch_count
             scaler.scale(loss).backward()
             if batch_index % accumulation == 0 or offset + batch_size >= len(order):
                 scaler.step(optimizer)
                 scaler.update()
                 optimizer.zero_grad(set_to_none=True)
+        train_seconds = time.perf_counter() - train_started
+        mean_loss = epoch_loss / max(epoch_examples, 1)
+        mean_train_loss_by_epoch.append(mean_loss)
+        train_time_by_epoch.append(train_seconds)
+        dev_started = time.perf_counter()
         val_predictions = _torch_predict(
-            model, tokenizer, dev_examples, torch=torch, batch_size=batch_size
+            model,
+            tokenizer,
+            dev_examples,
+            torch=torch,
+            batch_size=batch_size,
+            max_length=max_length,
         )
         dev_metrics = evaluate_entities(
             dev_rows,
@@ -632,7 +713,21 @@ def _train_transformer_seed(
             seed=seed,
             minimum_iou=float(config["evaluation"]["minimum_iou"]),
         )
+        dev_seconds = time.perf_counter() - dev_started
+        dev_time_by_epoch.append(dev_seconds)
         score = float(dev_metrics["micro"]["f1"])
+        LOGGER.info(
+            "seed=%d epoch=%d/%d train_loss=%.4f dev_micro_f1=%.4f "
+            "train_s=%.2f dev_s=%.2f total_s=%.2f",
+            seed,
+            epoch,
+            total_epochs,
+            mean_loss,
+            score,
+            train_seconds,
+            dev_seconds,
+            train_seconds + dev_seconds,
+        )
         if score > best_f1:
             best_f1, best_metrics, best_epoch, wait = score, dev_metrics, epoch, 0
             best_state = {
@@ -651,7 +746,18 @@ def _train_transformer_seed(
         tokenizer.save_pretrained(staging)
 
     _atomic_model_dir(model_dir, save_model)
-    return model_dir, {"best_epoch": best_epoch, "dev": best_metrics}, time.perf_counter() - started
+    return (
+        model_dir,
+        {
+            "device_used": device.type,
+            "best_epoch": best_epoch,
+            "dev": best_metrics,
+            "mean_train_loss_by_epoch": mean_train_loss_by_epoch,
+            "train_time_by_epoch": train_time_by_epoch,
+            "dev_time_by_epoch": dev_time_by_epoch,
+        },
+        time.perf_counter() - started,
+    )
 
 
 def _evaluate_saved_model(
@@ -672,21 +778,29 @@ def _evaluate_saved_model(
             }
             for row in rows
         ]
+    offline = _configure_hf_offline(config)
     torch = importlib.import_module("torch")
     transformers = importlib.import_module("transformers")
-    tokenizer = transformers.AutoTokenizer.from_pretrained(
-        model_dir, use_fast=True, local_files_only=True
-    )
-    model = transformers.AutoModelForTokenClassification.from_pretrained(
-        model_dir, local_files_only=True
-    )
-    model.to(torch.device("cuda" if torch.cuda.is_available() else "cpu"))
+    try:
+        tokenizer = transformers.AutoTokenizer.from_pretrained(
+            model_dir, use_fast=True, local_files_only=offline
+        )
+        model = transformers.AutoModelForTokenClassification.from_pretrained(
+            model_dir, local_files_only=offline
+        )
+    except OSError as exc:
+        raise OSError(
+            f"Model '{model_dir}' is not in the local cache; "
+            f"run once with model.offline: false ({exc})"
+        ) from exc
+    model.to(_select_device(torch))
     return _torch_predict(
         model,
         tokenizer,
         rows,
         torch=torch,
         batch_size=int(config["training"]["batch_size"]),
+        max_length=int(config["model"]["max_length"]),
     )
 
 

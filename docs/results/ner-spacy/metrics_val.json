@@ -1,0 +1,460 @@
+{
+  "variant": "spacy",
+  "seed_results": {
+    "13": {
+      "per_label": {
+        "PRODUCT": {
+          "true_positives": 7,
+          "predicted": 18,
+          "support": 43,
+          "precision": 0.3888888888888889,
+          "recall": 0.16279069767441862,
+          "f1": 0.2295081967213115,
+          "f1_bootstrap_ci": [
+            0.09373183139534884,
+            0.375
+          ]
+        },
+        "BRAND": {
+          "true_positives": 3,
+          "predicted": 5,
+          "support": 15,
+          "precision": 0.6,
+          "recall": 0.2,
+          "f1": 0.3,
+          "f1_bootstrap_ci": [
+            0.0,
+            0.5
+          ]
+        },
+        "FEATURE": {
+          "true_positives": 23,
+          "predicted": 87,
+          "support": 75,
+          "precision": 0.26436781609195403,
+          "recall": 0.30666666666666664,
+          "f1": 0.2839506172839506,
+          "f1_bootstrap_ci": [
+            0.1875,
+            0.3908110190714698
+          ]
+        }
+      },
+      "micro": {
+        "true_positives": 33,
+        "predicted": 110,
+        "support": 133,
+        "precision": 0.3,
+        "recall": 0.24812030075187969,
+        "f1": 0.2716049382716049,
+        "bootstrap_ci": [
+          0.1968128547885003,
+          0.35252431476569407
+        ],
+        "bootstrap_resamples": 1000,
+        "bootstrap_unit": "review"
+      },
+      "macro_f1": 0.27115293800175405,
+      "relaxed_overlap": {
+        "minimum_iou": 0.5,
+        "true_positives": 35,
+        "predicted": 110,
+        "support": 133,
+        "precision": 0.3181818181818182,
+        "recall": 0.2631578947368421,
+        "f1": 0.28806584362139914,
+        "f1_bootstrap_ci": [
+          0.21772474368592148,
+          0.36925925925925923
+        ]
+      },
+      "macro_f1_bootstrap_ci": [
+        0.15730372258012668,
+        0.38064883497757923
+      ]
+    },
+    "29": {
+      "per_label": {
+        "PRODUCT": {
+          "true_positives": 7,
+          "predicted": 18,
+          "support": 43,
+          "precision": 0.3888888888888889,
+          "recall": 0.16279069767441862,
+          "f1": 0.2295081967213115,
+          "f1_bootstrap_ci": [
+            0.043478260869565216,
+            0.40013513513513504
+          ]
+        },
+        "BRAND": {
+          "true_positives": 4,
+          "predicted": 6,
+          "support": 15,
+          "precision": 0.6666666666666666,
+          "recall": 0.26666666666666666,
+          "f1": 0.3809523809523809,
+          "f1_bootstrap_ci": [
+            0.0,
+            0.5714285714285715
+          ]
+        },
+        "FEATURE": {
+          "true_positives": 17,
+          "predicted": 66,
+          "support": 75,
+          "precision": 0.25757575757575757,
+          "recall": 0.22666666666666666,
+          "f1": 0.2411347517730496,
+          "f1_bootstrap_ci": [
+            0.14285714285714285,
+            0.3472373188405797
+          ]
+        }
+      },
+      "micro": {
+        "true_positives": 28,
+        "predicted": 90,
+        "support": 133,
+        "precision": 0.3111111111111111,
+        "recall": 0.21052631578947367,
+        "f1": 0.2511210762331838,
+        "bootstrap_ci": [
+          0.16934174696271473,
+          0.3333333333333333
+        ],
+        "bootstrap_resamples": 1000,
+        "bootstrap_unit": "review"
+      },
+      "macro_f1": 0.28386510981558066,
+      "relaxed_overlap": {
+        "minimum_iou": 0.5,
+        "true_positives": 30,
+        "predicted": 90,
+        "support": 133,
+        "precision": 0.3333333333333333,
+        "recall": 0.22556390977443608,
+        "f1": 0.26905829596412556,
+        "f1_bootstrap_ci": [
+          0.19144350696991932,
+          0.3460282128298648
+        ]
+      },
+      "macro_f1_bootstrap_ci": [
+        0.12943315860407428,
+        0.3817025239729759
+      ]
+    },
+    "42": {
+      "per_label": {
+        "PRODUCT": {
+          "true_positives": 6,
+          "predicted": 22,
+          "support": 43,
+          "precision": 0.2727272727272727,
+          "recall": 0.13953488372093023,
+          "f1": 0.18461538461538457,
+          "f1_bootstrap_ci": [
+            0.041666666666666664,
+            0.33344155844155837
+          ]
+        },
+        "BRAND": {
+          "true_positives": 3,
+          "predicted": 5,
+          "support": 15,
+          "precision": 0.6,
+          "recall": 0.2,
+          "f1": 0.3,
+          "f1_bootstrap_ci": [
+            0.0,
+            0.47072829131652655
+          ]
+        },
+        "FEATURE": {
+          "true_positives": 17,
+          "predicted": 64,
+          "support": 75,
+          "precision": 0.265625,
+          "recall": 0.22666666666666666,
+          "f1": 0.24460431654676257,
+          "f1_bootstrap_ci": [
+            0.13922103213242454,
+            0.3597194244604317
+          ]
+        }
+      },
+      "micro": {
+        "true_positives": 26,
+        "predicted": 91,
+        "support": 133,
+        "precision": 0.2857142857142857,
+        "recall": 0.19548872180451127,
+        "f1": 0.23214285714285715,
+        "bootstrap_ci": [
+          0.15531994704324803,
+          0.32111687275628237
+        ],
+        "bootstrap_resamples": 1000,
+        "bootstrap_unit": "review"
+      },
+      "macro_f1": 0.24307323372071568,
+      "relaxed_overlap": {
+        "minimum_iou": 0.5,
+        "true_positives": 30,
+        "predicted": 91,
+        "support": 133,
+        "precision": 0.32967032967032966,
+        "recall": 0.22556390977443608,
+        "f1": 0.2678571428571428,
+        "f1_bootstrap_ci": [
+          0.19011234795175747,
+          0.3502424268897285
+        ]
+      },
+      "macro_f1_bootstrap_ci": [
+        0.1338181956870504,
+        0.3461459669139531
+      ]
+    },
+    "71": {
+      "per_label": {
+        "PRODUCT": {
+          "true_positives": 9,
+          "predicted": 27,
+          "support": 43,
+          "precision": 0.3333333333333333,
+          "recall": 0.20930232558139536,
+          "f1": 0.2571428571428572,
+          "f1_bootstrap_ci": [
+            0.11594202898550725,
+            0.3903362897265335
+          ]
+        },
+        "BRAND": {
+          "true_positives": 3,
+          "predicted": 5,
+          "support": 15,
+          "precision": 0.6,
+          "recall": 0.2,
+          "f1": 0.3,
+          "f1_bootstrap_ci": [
+            0.0,
+            0.4800000000000001
+          ]
+        },
+        "FEATURE": {
+          "true_positives": 22,
+          "predicted": 69,
+          "support": 75,
+          "precision": 0.3188405797101449,
+          "recall": 0.29333333333333333,
+          "f1": 0.3055555555555555,
+          "f1_bootstrap_ci": [
+            0.20154307444785727,
+            0.4202228717573986
+          ]
+        }
+      },
+      "micro": {
+        "true_positives": 34,
+        "predicted": 101,
+        "support": 133,
+        "precision": 0.33663366336633666,
+        "recall": 0.2556390977443609,
+        "f1": 0.2905982905982906,
+        "bootstrap_ci": [
+          0.20959243454361356,
+          0.3729071481208548
+        ],
+        "bootstrap_resamples": 1000,
+        "bootstrap_unit": "review"
+      },
+      "macro_f1": 0.2875661375661376,
+      "relaxed_overlap": {
+        "minimum_iou": 0.5,
+        "true_positives": 34,
+        "predicted": 101,
+        "support": 133,
+        "precision": 0.33663366336633666,
+        "recall": 0.2556390977443609,
+        "f1": 0.2905982905982906,
+        "f1_bootstrap_ci": [
+          0.20959243454361356,
+          0.3729071481208548
+        ]
+      },
+      "macro_f1_bootstrap_ci": [
+        0.17577956268525552,
+        0.38817987611267146
+      ]
+    },
+    "101": {
+      "per_label": {
+        "PRODUCT": {
+          "true_positives": 7,
+          "predicted": 15,
+          "support": 43,
+          "precision": 0.4666666666666667,
+          "recall": 0.16279069767441862,
+          "f1": 0.24137931034482765,
+          "f1_bootstrap_ci": [
+            0.07996078431372552,
+            0.3880804311774461
+          ]
+        },
+        "BRAND": {
+          "true_positives": 3,
+          "predicted": 7,
+          "support": 15,
+          "precision": 0.42857142857142855,
+          "recall": 0.2,
+          "f1": 0.27272727272727276,
+          "f1_bootstrap_ci": [
+            0.0,
+            0.4547202797202796
+          ]
+        },
+        "FEATURE": {
+          "true_positives": 20,
+          "predicted": 99,
+          "support": 75,
+          "precision": 0.20202020202020202,
+          "recall": 0.26666666666666666,
+          "f1": 0.22988505747126434,
+          "f1_bootstrap_ci": [
+            0.14455862666351682,
+            0.3333333333333333
+          ]
+        }
+      },
+      "micro": {
+        "true_positives": 30,
+        "predicted": 121,
+        "support": 133,
+        "precision": 0.24793388429752067,
+        "recall": 0.22556390977443608,
+        "f1": 0.23622047244094488,
+        "bootstrap_ci": [
+          0.16239237392373923,
+          0.3200152671755725
+        ],
+        "bootstrap_resamples": 1000,
+        "bootstrap_unit": "review"
+      },
+      "macro_f1": 0.24799721351445492,
+      "relaxed_overlap": {
+        "minimum_iou": 0.5,
+        "true_positives": 35,
+        "predicted": 121,
+        "support": 133,
+        "precision": 0.2892561983471074,
+        "recall": 0.2631578947368421,
+        "f1": 0.2755905511811023,
+        "f1_bootstrap_ci": [
+          0.2066361571089021,
+          0.3515013536795471
+        ]
+      },
+      "macro_f1_bootstrap_ci": [
+        0.14023376898975148,
+        0.3519538843210403
+      ]
+    }
+  },
+  "mean_std": {
+    "micro": {
+      "precision": {
+        "mean": 0.29627858889785086,
+        "std": 0.029363922135173165,
+        "seed_count": 5
+      },
+      "recall": {
+        "mean": 0.2270676691729323,
+        "std": 0.02250620984525679,
+        "seed_count": 5
+      },
+      "f1": {
+        "mean": 0.2563375269373763,
+        "std": 0.022019005706457498,
+        "seed_count": 5
+      }
+    },
+    "macro_f1": {
+      "mean": 0.2667309265237286,
+      "std": 0.018209222243950187,
+      "seed_count": 5
+    },
+    "relaxed_overlap": {
+      "precision": {
+        "mean": 0.3214150685797851,
+        "std": 0.01724208131557289,
+        "seed_count": 5
+      },
+      "recall": {
+        "mean": 0.24661654135338346,
+        "std": 0.017407273538030413,
+        "seed_count": 5
+      },
+      "f1": {
+        "mean": 0.27823402484441206,
+        "std": 0.009469966857037033,
+        "seed_count": 5
+      }
+    },
+    "per_label": {
+      "PRODUCT": {
+        "precision": {
+          "mean": 0.3701010101010101,
+          "std": 0.06459783524495898,
+          "seed_count": 5
+        },
+        "recall": {
+          "mean": 0.1674418604651163,
+          "std": 0.022785951095657474,
+          "seed_count": 5
+        },
+        "f1": {
+          "mean": 0.22843078910913847,
+          "std": 0.024141906876801556,
+          "seed_count": 5
+        }
+      },
+      "BRAND": {
+        "precision": {
+          "mean": 0.579047619047619,
+          "std": 0.07954519244884228,
+          "seed_count": 5
+        },
+        "recall": {
+          "mean": 0.21333333333333332,
+          "std": 0.02666666666666666,
+          "seed_count": 5
+        },
+        "f1": {
+          "mean": 0.3107359307359307,
+          "std": 0.03666275655462488,
+          "seed_count": 5
+        }
+      },
+      "FEATURE": {
+        "precision": {
+          "mean": 0.26168587107961166,
+          "std": 0.03705740244988409,
+          "seed_count": 5
+        },
+        "recall": {
+          "mean": 0.26399999999999996,
+          "std": 0.033092463055975616,
+          "seed_count": 5
+        },
+        "f1": {
+          "mean": 0.26102605972611653,
+          "std": 0.028787188610962286,
+          "seed_count": 5
+        }
+      }
+    }
+  },
+  "best_seed_on_dev": 71
+}

@@ -351,7 +351,9 @@ def create_topic_review_sample(
         raise ValueError("Review table requires review_id, category, and text columns")
     if largest_topic_count < 1 or sample_per_topic < 1:
         raise ValueError("Topic review sample sizes must be positive")
-    joined = assignments.merge(reviews[list(required_reviews)], on="review_id", how="inner")
+    joined = assignments[["review_id", "topic_id"]].merge(
+        reviews[list(required_reviews)], on="review_id", how="inner"
+    )
     sizes = joined.groupby("topic_id", sort=False).size().sort_values(ascending=False)
     selected_topics = sizes.loc[sizes.index != -1].head(largest_topic_count).index.tolist()
     rng = np.random.default_rng(seed)
