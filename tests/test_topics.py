@@ -187,7 +187,13 @@ def test_pipeline_schemas_and_cache_reuse_with_stub_models(tmp_path: Path) -> No
         topic_model_factory=lambda min_topic_size, seed: _StubTopicModel(min_topic_size, seed),
     )
 
-    assert list(first["assignments"].columns) == ["review_id", "category", "topic_id"]
+    assert list(first["assignments"].columns) == [
+        "review_id",
+        "category",
+        "topic_id_raw",
+        "topic_id",
+        "reassigned",
+    ]
     assert {
         "topic_id",
         "size",
@@ -242,3 +248,40 @@ def test_topic_review_sample_has_ten_blind_rows_for_each_largest_topic() -> None
 
 def test_new_review_assignment_uses_bertopic_transform() -> None:
     assert assign_review_to_topic("A new review", _StubTopicModel(2, 42)) == 1
+
+
+def test_vectorizer_and_outlier_reduction(tmp_path: Path) -> None:
+    from cfip.models.topics import _apply_outlier_reduction, _build_vectorizer
+
+    vectorizer = _build_vectorizer(min_df=2, extra_stopwords=["product", "amazon"])
+    assert vectorizer.ngram_range == (1, 2)
+    assert vectorizer.min_df == 2
+    assert "product" in vectorizer.stop_words
+    assert "the" in vectorizer.stop_words
+
+    class _OutlierStub(_StubTopicModel):
+        def reduce_outliers(
+            self,
+            documents: list[str],
+            topics: list[int],
+            *,
+            strategy: str,
+            embeddings: Any,
+            threshold: float,
+        ) -> list[int]:
+            assert strategy == "embeddings"
+            assert threshold == 0.25
+            return [1 if t == -1 else t for t in topics]
+
+    stub = _OutlierStub(2, 42)
+    reduced = _apply_outlier_reduction(
+        stub,
+        ["a", "b", "c"],
+        [-1, 0, -1],
+        np.zeros((3, 4), dtype=np.float32),
+        reduce_outliers=True,
+        threshold=0.25,
+        min_df=1,
+        extra_stopwords=[],
+    )
+    assert reduced == [1, 0, 1]

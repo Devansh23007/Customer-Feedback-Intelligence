@@ -1,0 +1,11 @@
+seed: 42
+min_mentions: 30
+top_n: 30
+data:
+  input_path: data/insights/aspects_normalized.parquet
+  review_export_paths:
+    - data/export/train.parquet
+    - data/export/val.parquet
+output:
+  summary_path: data/insights/aspect_summary.parquet
+  trends_path: data/insights/aspect_trends.parquet

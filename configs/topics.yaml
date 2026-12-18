@@ -16,7 +16,26 @@ model:
   n_components: 5
   target_topic_count: 20
 diagnostics:
-  min_topic_sizes: [15, 30, 50]
+  min_topic_sizes: [10, 20, 40]
+  nr_topics_grid: [null, 30]
+topics:
+  min_df: 5
+  extra_stopwords:
+    - product
+    - item
+    - bought
+    - amazon
+    - buy
+    - order
+    - ordered
+    - received
+    - use
+    - used
+    - work
+    - works
+    - one
+  reduce_outliers: true
+  outlier_threshold: 0.3
 reporting:
   top_n_words: 10
   representative_review_count: 5

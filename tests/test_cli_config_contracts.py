@@ -339,6 +339,11 @@ CLI_CONFIG_KEYS = {
         "model.n_components",
         "model.target_topic_count",
         "diagnostics.min_topic_sizes",
+        "diagnostics.nr_topics_grid",
+        "topics.min_df",
+        "topics.extra_stopwords",
+        "topics.reduce_outliers",
+        "topics.outlier_threshold",
         "reporting.top_n_words",
         "reporting.representative_review_count",
         "review_sample.largest_topic_count",
@@ -351,6 +356,15 @@ CLI_CONFIG_KEYS = {
         "output.grid_path",
         "output.metrics_path",
         "output.review_sample_path",
+    ],
+    "aspect_summary.yaml": [
+        "seed",
+        "min_mentions",
+        "top_n",
+        "data.input_path",
+        "data.review_export_paths",
+        "output.summary_path",
+        "output.trends_path",
     ],
 }
 NON_CLI_CONFIGS = {"absa.yaml", "ner.yaml", "sentiment_transformer.yaml"}

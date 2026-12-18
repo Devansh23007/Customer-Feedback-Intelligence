@@ -7,6 +7,7 @@ import hashlib
 import importlib
 import json
 import logging
+import time
 from collections import defaultdict
 from pathlib import Path
 from typing import Any, Protocol
@@ -164,16 +165,29 @@ def load_or_create_embeddings(
     return embeddings, cache_path, False
 
 
+def _build_vectorizer(*, min_df: int = 5, extra_stopwords: list[str] | None = None) -> Any:
+    """Build c-TF-IDF CountVectorizer with English + domain stopwords and (1, 2)-grams."""
+    text_module = importlib.import_module("sklearn.feature_extraction.text")
+    stop_words = sorted(set(text_module.ENGLISH_STOP_WORDS) | set(extra_stopwords or ()))
+    return text_module.CountVectorizer(
+        stop_words=stop_words,
+        ngram_range=(1, 2),
+        min_df=min_df,
+    )
+
+
 def _new_topic_model(
     *,
     embedder: TextEmbedder,
     min_topic_size: int,
     n_neighbors: int,
     n_components: int,
-    target_topic_count: int,
+    target_topic_count: int | None,
     seed: int,
+    min_df: int = 5,
+    extra_stopwords: list[str] | None = None,
 ) -> Any:
-    """Create a seeded UMAP, HDBSCAN, and BERTopic stack."""
+    """Create a seeded UMAP, HDBSCAN, CountVectorizer, and BERTopic stack."""
     bertopic_module = importlib.import_module("bertopic")
     hdbscan_module = importlib.import_module("hdbscan")
     umap_module = importlib.import_module("umap")
@@ -191,10 +205,12 @@ def _new_topic_model(
         prediction_data=True,
         core_dist_n_jobs=1,
     )
+    vectorizer_model = _build_vectorizer(min_df=min_df, extra_stopwords=extra_stopwords)
     return bertopic_module.BERTopic(
         embedding_model=embedder,
         umap_model=umap_model,
         hdbscan_model=hdbscan_model,
+        vectorizer_model=vectorizer_model,
         nr_topics=target_topic_count,
         calculate_probabilities=False,
         verbose=False,
@@ -382,19 +398,72 @@ def _fit_one_model(
     *,
     embedder: TextEmbedder,
     model_config: dict[str, Any],
+    topics_config: dict[str, Any] | None = None,
     seed: int,
 ) -> tuple[Any, list[int]]:
     """Fit BERTopic and return its model and aligned topic assignments."""
+    topics_cfg = topics_config or {}
+    raw_nr = model_config.get("target_topic_count")
+    target_topic_count = int(raw_nr) if raw_nr is not None else None
     topic_model = _new_topic_model(
         embedder=embedder,
         min_topic_size=int(model_config["min_topic_size"]),
         n_neighbors=int(model_config["n_neighbors"]),
         n_components=int(model_config["n_components"]),
-        target_topic_count=int(model_config["target_topic_count"]),
+        target_topic_count=target_topic_count,
         seed=seed,
+        min_df=int(topics_cfg.get("min_df", 5)),
+        extra_stopwords=[str(word) for word in topics_cfg.get("extra_stopwords", [])],
     )
     topic_ids, _ = topic_model.fit_transform(reviews["text"].astype(str).tolist(), embeddings)
     return topic_model, [int(topic_id) for topic_id in topic_ids]
+
+
+def _apply_outlier_reduction(
+    topic_model: Any,
+    texts: list[str],
+    raw_topic_ids: list[int],
+    embeddings: np.ndarray,
+    *,
+    reduce_outliers: bool,
+    threshold: float,
+    min_df: int,
+    extra_stopwords: list[str],
+) -> list[int]:
+    """Reassign -1 outlier documents with BERTopic embeddings strategy when enabled."""
+    if (
+        not reduce_outliers
+        or not hasattr(topic_model, "reduce_outliers")
+        or -1 not in raw_topic_ids
+    ):
+        return list(raw_topic_ids)
+    reduced = topic_model.reduce_outliers(
+        texts,
+        raw_topic_ids,
+        strategy="embeddings",
+        embeddings=embeddings,
+        threshold=threshold,
+    )
+    updated_ids = [int(topic_id) for topic_id in reduced]
+    if hasattr(topic_model, "update_topics"):
+        topic_model.update_topics(
+            texts,
+            topics=updated_ids,
+            vectorizer_model=_build_vectorizer(min_df=min_df, extra_stopwords=extra_stopwords),
+        )
+    return updated_ids
+
+
+def _top_k_topics_keywords(
+    summary: pd.DataFrame, *, top_topics: int = 5, top_words: int = 3
+) -> str:
+    """Summarize the top_words keywords for the largest non-outlier topics."""
+    non_outlier = summary.loc[summary["topic_id"].ne(-1)].sort_values("size", ascending=False)
+    items: list[str] = []
+    for row in non_outlier.head(top_topics).itertuples(index=False):
+        words = [word.strip() for word in str(row.top_10_keywords).split(",") if word.strip()]
+        items.append(f"{int(row.topic_id)}: {', '.join(words[:top_words])}")
+    return " | ".join(items)
 
 
 def _write_json_atomic(path: str | Path, value: dict[str, Any]) -> None:
@@ -414,6 +483,7 @@ def run_topics(
     topic_model_factory: Any = None,
 ) -> dict[str, Any]:
     """Run configured sampling, embedding, BERTopic fitting, diagnostics, and writes."""
+    run_started = time.perf_counter()
     if embedder is None:
         sentence_transformers = importlib.import_module("sentence_transformers")
         embedder = sentence_transformers.SentenceTransformer(
@@ -447,27 +517,64 @@ def run_topics(
         batch_size=int(config["embedding"]["batch_size"]),
     )
     model_config = config["model"]
+    topics_config = config.get("topics", {})
+    reduce_outliers = bool(topics_config.get("reduce_outliers", True))
+    outlier_threshold = float(topics_config.get("outlier_threshold", 0.3))
+    min_df = int(topics_config.get("min_df", 5))
+    extra_stopwords = [str(word) for word in topics_config.get("extra_stopwords", [])]
+    texts = reviews["text"].astype(str).tolist()
     seed = int(config["seed"])
     if topic_model_factory is None:
         topic_model_factory = _fit_one_model
 
-    def fit_with_min_size(min_topic_size: int) -> tuple[Any, list[int]]:
-        current_config = {**model_config, "min_topic_size": min_topic_size}
+    def fit_with_params(
+        min_topic_size: int, nr_topics: int | None
+    ) -> tuple[Any, list[int], list[int]]:
+        current_config = {
+            **model_config,
+            "min_topic_size": min_topic_size,
+            "target_topic_count": nr_topics,
+        }
         if topic_model_factory is _fit_one_model:
-            return topic_model_factory(
+            model, raw_ids = topic_model_factory(
                 reviews,
                 embeddings,
                 embedder=embedder,
                 model_config=current_config,
+                topics_config=topics_config,
                 seed=seed,
             )
-        model = topic_model_factory(min_topic_size=min_topic_size, seed=seed)
-        ids, _ = model.fit_transform(reviews["text"].astype(str).tolist(), embeddings)
-        return model, [int(topic_id) for topic_id in ids]
+        else:
+            model = topic_model_factory(min_topic_size=min_topic_size, seed=seed)
+            ids, _ = model.fit_transform(texts, embeddings)
+            raw_ids = [int(topic_id) for topic_id in ids]
+        reduced_ids = _apply_outlier_reduction(
+            model,
+            texts,
+            raw_ids,
+            embeddings,
+            reduce_outliers=reduce_outliers,
+            threshold=outlier_threshold,
+            min_df=min_df,
+            extra_stopwords=extra_stopwords,
+        )
+        return model, raw_ids, reduced_ids
 
-    topic_model, topic_ids = fit_with_min_size(int(model_config["min_topic_size"]))
+    main_nr_topics = (
+        int(model_config["target_topic_count"])
+        if model_config.get("target_topic_count") is not None
+        else None
+    )
+    topic_model, raw_topic_ids, topic_ids = fit_with_params(
+        int(model_config["min_topic_size"]), main_nr_topics
+    )
     assignments = reviews[["review_id", "category"]].copy()
+    assignments["topic_id_raw"] = raw_topic_ids
     assignments["topic_id"] = topic_ids
+    assignments["reassigned"] = [
+        raw_id == -1 and final_id != -1
+        for raw_id, final_id in zip(raw_topic_ids, topic_ids, strict=True)
+    ]
     summary = summarize_topics(
         reviews,
         topic_ids,
@@ -481,13 +588,17 @@ def run_topics(
         for topic_id in sorted(set(topic_ids))
         if topic_id != -1
     )
+    outlier_before = outlier_share(raw_topic_ids)
+    outlier_after = outlier_share(topic_ids)
     metrics: dict[str, Any] = {
         "sample_size": len(reviews),
         "category_counts": dict(
             zip(category_counts["category"], category_counts["sampled_count"], strict=True)
         ),
         "topic_count_excluding_outlier": len(set(topic_ids) - {-1}),
-        "outlier_share": outlier_share(topic_ids),
+        "outlier_share_before": outlier_before,
+        "outlier_share_after": outlier_after,
+        "outlier_share": outlier_after,
         "topic_diversity": topic_diversity(
             topic_model, topic_ids, top_n=int(config["reporting"]["top_n_words"])
         ),
@@ -498,59 +609,94 @@ def run_topics(
     }
     metrics["cv_coherence"] = _compute_cv_coherence(
         topic_model,
-        reviews["text"].astype(str).tolist(),
+        texts,
         topic_ids,
         top_n_words=int(config["reporting"]["top_n_words"]),
     )
 
+    nr_topics_grid = config["diagnostics"].get("nr_topics_grid", [main_nr_topics])
     grid_rows: list[dict[str, Any]] = []
     for min_topic_size in config["diagnostics"]["min_topic_sizes"]:
-        grid_model, grid_topic_ids = fit_with_min_size(int(min_topic_size))
-        grid_summary = summarize_topics(
-            reviews,
-            grid_topic_ids,
-            grid_model,
-            categories=[str(category) for category in sampling["categories"]],
-            top_n_words=int(config["reporting"]["top_n_words"]),
-            representative_count=int(config["reporting"]["representative_review_count"]),
-        )
-        grid_rows.append(
-            {
-                "min_topic_size": int(min_topic_size),
-                "topic_count_excluding_outlier": len(set(grid_topic_ids) - {-1}),
-                "outlier_share": outlier_share(grid_topic_ids),
-                "topic_diversity": topic_diversity(
-                    grid_model,
-                    grid_topic_ids,
-                    top_n=int(config["reporting"]["top_n_words"]),
-                ),
-                "topic_keywords": json.dumps(
-                    dict(
-                        zip(grid_summary["topic_id"], grid_summary["top_10_keywords"], strict=True)
-                    )
-                ),
-                "representative_review_ids": json.dumps(
-                    dict(
-                        zip(
-                            grid_summary["topic_id"],
-                            grid_summary["representative_review_ids"],
-                            strict=True,
+        for nr_topics in nr_topics_grid:
+            nr_val = int(nr_topics) if nr_topics is not None else None
+            grid_model, grid_raw_ids, grid_topic_ids = fit_with_params(int(min_topic_size), nr_val)
+            hdbscan_m = getattr(grid_model, "hdbscan_model", None)
+            umap_m = getattr(grid_model, "umap_model", None)
+            min_cluster_size = getattr(hdbscan_m, "min_cluster_size", int(min_topic_size))
+            min_samples = getattr(hdbscan_m, "min_samples", None)
+            umap_neighbors = getattr(umap_m, "n_neighbors", int(model_config["n_neighbors"]))
+            umap_components = getattr(umap_m, "n_components", int(model_config["n_components"]))
+            used_nr = getattr(grid_model, "nr_topics", nr_val)
+            LOGGER.info(
+                "Grid min_topic_size=%d nr_topics=%s -> "
+                "HDBSCAN(min_cluster_size=%s, min_samples=%s) "
+                "UMAP(n_neighbors=%s, n_components=%s, metric=cosine)",
+                int(min_topic_size),
+                used_nr,
+                min_cluster_size,
+                min_samples,
+                umap_neighbors,
+                umap_components,
+            )
+            grid_summary = summarize_topics(
+                reviews,
+                grid_topic_ids,
+                grid_model,
+                categories=[str(category) for category in sampling["categories"]],
+                top_n_words=int(config["reporting"]["top_n_words"]),
+                representative_count=int(config["reporting"]["representative_review_count"]),
+            )
+            grid_rows.append(
+                {
+                    "min_topic_size": int(min_topic_size),
+                    "nr_topics": used_nr,
+                    "min_cluster_size": min_cluster_size,
+                    "min_samples": min_samples if min_samples is not None else min_cluster_size,
+                    "umap_n_neighbors": umap_neighbors,
+                    "umap_n_components": umap_components,
+                    "topic_count_excluding_outlier": len(set(grid_topic_ids) - {-1}),
+                    "outlier_share_before": outlier_share(grid_raw_ids),
+                    "outlier_share_after": outlier_share(grid_topic_ids),
+                    "topic_diversity": topic_diversity(
+                        grid_model,
+                        grid_topic_ids,
+                        top_n=int(config["reporting"]["top_n_words"]),
+                    ),
+                    "top_5_topics_top_3_keywords": _top_k_topics_keywords(grid_summary),
+                    "topic_keywords": json.dumps(
+                        dict(
+                            zip(
+                                grid_summary["topic_id"],
+                                grid_summary["top_10_keywords"],
+                                strict=True,
+                            )
                         )
-                    )
-                ),
-            }
-        )
+                    ),
+                    "representative_review_ids": json.dumps(
+                        dict(
+                            zip(
+                                grid_summary["topic_id"],
+                                grid_summary["representative_review_ids"],
+                                strict=True,
+                            )
+                        )
+                    ),
+                }
+            )
 
+    metrics["wall_time_seconds"] = time.perf_counter() - run_started
     outputs = config["output"]
     write_parquet_atomic(assignments, outputs["assignments_path"], index=False)
     write_csv_atomic(summary, outputs["summary_path"], index=False)
     write_csv_atomic(pd.DataFrame(grid_rows), outputs["grid_path"], index=False)
     _write_json_atomic(outputs["metrics_path"], metrics)
     LOGGER.info(
-        "Topic model complete: sample=%d topics=%d outlier_share=%.4f diversity=%.4f",
+        "Topic model complete: sample=%d topics=%d "
+        "outlier_before=%.4f outlier_after=%.4f diversity=%.4f",
         len(reviews),
         metrics["topic_count_excluding_outlier"],
-        metrics["outlier_share"],
+        outlier_before,
+        outlier_after,
         metrics["topic_diversity"],
     )
     return {
