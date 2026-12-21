@@ -6,7 +6,7 @@ NLP platform that turns customer reviews into sentiment, aspect-based opinions, 
 
 ## What It Does
 
-- **Sentiment Classification:** Predicts `neg` / `neu` / `pos` polarity and calibrated probabilities using TF-IDF + LinearSVC (baseline) and fine-tuned `distilbert-base-uncased`.
+- **Sentiment Classification:** Predicts `neg` / `neu` / `pos` polarity and class probabilities (DistilBERT test ECE 0.0331, from `docs/results/sentiment-distilbert/metrics_test.json`) using TF-IDF + LinearSVC (baseline) and fine-tuned `distilbert-base-uncased`.
 - **Aspect-Based Sentiment Analysis (ABSA):** Two-stage BERT pipeline — Aspect Term Extraction (ATE) followed by Aspect Polarity Classification (APC) — plus cosine-clustered aspect normalization and complaint aggregation (`aspect_summary.parquet`).
 - **Named Entity Recognition (NER, exploratory):** Extracts `PRODUCT`, `BRAND`, and `FEATURE` spans using weak-rule heuristics, 5-seed spaCy NER, and 5-seed `bert-base-uncased` token classification (optional in the API, disabled by default).
 - **Topic Modeling (exploratory):** Fits seeded UMAP + HDBSCAN + BERTopic (`all-MiniLM-L6-v2`) with `CountVectorizer` c-TF-IDF and embedding outlier reduction on negative TRAIN/VAL reviews.
@@ -67,7 +67,7 @@ Every reported metric below is read directly from `docs/results/`. Values not pr
 | Amazon Precision (Electronics, `25/33`) | Precision | `0.7576` | `[0.5898, 0.8717]` | `docs/results/absa-amazon/aspect_precision.json` |
 | Amazon Precision (Home & Kitchen, `21/33`) | Precision | `0.6364` | `[0.4662, 0.7781]` | `docs/results/absa-amazon/aspect_precision.json` |
 
-### NER (Exploratory, 100-Review Gold Test, 250 Entities)
+### NER (Exploratory, 100-Review Held-Out Test, 250 Entities)
 
 | Variant | Test Micro-F1 | Test Macro-F1 | Relaxed Overlap F1 | Source |
 |---------|---------------|---------------|--------------------|--------|
@@ -106,7 +106,16 @@ Paired review-bootstrap (`1000` resamples, `seed=42`, transformer minus rules) a
 - **FEATURE spans:** Annotated `FEATURE` spans include opinion phrases alongside product attributes.
 - **Topics exploratory:** Only `39.5%` (`75/190`) of sampled reviews fit their topic's complaint theme in the blind check; ABSA aspects are the primary complaint view.
 - **CPU latency target not met:** CPU `/analyze` p95 is `2296.77 ms` against the `< 500 ms` PRD target (`docs/results/api/benchmark.json`).
-- **Domain shift:** ABSA models trained on SemEval-2014 (Laptops/Restaurants) drop to `0.6800` precision on Amazon reviews (`docs/results/absa-amazon/aspect_precision.json`).
+- **Domain shift:** ABSA models were trained on SemEval-2014 laptop and restaurant text. The Amazon precision (0.68, 95% CI 0.58-0.76) comes from a separate 100-triple hand check; it is a different metric from the SemEval F1 scores, so the two are not a measured drop.
+
+---
+
+## Reproducing
+
+- Python 3.11 is required (`requires-python = "==3.11.*"`).
+- This repository does not include datasets, trained model weights, or MLflow runs (all gitignored).
+- To rebuild data and splits, follow `docs/data_ingestion.md` (datasets must be downloaded manually); for GPU training, see `docs/colab_training.md`.
+- `./tasks.ps1 serve`, `./tasks.ps1 dashboard`, and Docker require trained model weights under `models/` and precomputed dashboard data under `data/insights/dashboard/` (built via `python scripts/build_dashboard_data.py --config configs/dashboard.yaml`).
 
 ---
 
@@ -128,15 +137,9 @@ Paired review-bootstrap (`1000` resamples, `seed=42`, transformer minus rules) a
 ./tasks.ps1 test
 ```
 
-### Docker (untested by the author)
+### Docker
 
-Dockerfiles (`Dockerfile.api`, `Dockerfile.dashboard`) and `docker-compose.yml` are provided with CPU-only PyTorch serving and read-only volume mounts (`./models:/app/models:ro`, `./data/insights/dashboard:/app/data/insights/dashboard:ro`), **untested by the author**:
-
-```powershell
-docker compose up -d --build
-# Optional smoke script:
-./scripts/docker_smoke.ps1
-```
+`docker compose up -d --build` builds an API image and a dashboard image (CPU-only PyTorch; models and dashboard data are mounted read-only from the host, not baked in). Smoke test by the author on 2026-12-21 with `scripts/docker_smoke.ps1` (Windows, Docker Desktop): the API became healthy after 16.6 s, `/analyze` returned sentiment and aspects (the first request took 6.2 s on CPU, a cold start), and the dashboard returned HTTP 200. Image sizes: API 624 MB content (2.87 GB on disk), dashboard 351 MB (1.6 GB on disk). The script does not check dashboard pages inside the container. Single run, one machine.
 
 ---
 
@@ -146,7 +149,9 @@ docker compose up -d --build
 |---------|------|----------------|
 | Amazon Reviews 2023 (`Electronics`, `Home_and_Kitchen`, `Beauty_and_Personal_Care`) | Sentiment train/val/test, ABSA inference, topics, NER sample | `not verified` (check upstream dataset terms) |
 | SemEval-2014 Task 4 (`Laptops`, `Restaurants`) | ABSA ATE & APC training/evaluation | `not verified` (academic shared-task terms) |
-| Twitter Customer Support | Assigned to unlabelled test partition for robustness checks | Non-commercial licence reported by a secondary source; **unverified** |
+| Twitter Customer Support | Ingested and cleaned (44,656 rows) but unlabelled; not used in any reported metric | Non-commercial licence reported by a secondary source; **unverified** |
+
+**Data:** Amazon eligible sentiment rows: `410,646` (`train` `328,492`, `val` `40,978`, `test` `41,176`), Source: `docs/results/data/label_audit.txt`.
 
 ---
 

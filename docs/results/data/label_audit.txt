@@ -1,0 +1,10 @@
+Eligible sentiment rows: Amazon rows with rating-derived labels (410646)
+Non-Amazon labels: none; SemEval and Twitter excluded from headline metrics
+
+ source split   rows  null_label_share   neg   neu    pos  neg_share_labeled  neu_share_labeled  pos_share_labeled  other_non_null
+ amazon  test  41176               0.0  4684  3273  33219           0.113756           0.079488           0.806756               0
+ amazon train 328492               0.0 37187 26406 264899           0.113205           0.080386           0.806409               0
+ amazon   val  40978               0.0  4653  3289  33036           0.113549           0.080263           0.806189               0
+semeval  test   1550               1.0     0     0      0           0.000000           0.000000           0.000000               0
+semeval train   5800               1.0     0     0      0           0.000000           0.000000           0.000000               0
+twitter  test  44656               1.0     0     0      0           0.000000           0.000000           0.000000               0

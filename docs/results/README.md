@@ -17,6 +17,7 @@ record its own run ID, that absence is stated rather than inferred.
 - `absa-end-to-end/end_to_end_metrics_test_before_fix.json` — superseded pre-fix end-to-end metrics; run `398bef7029f240b79bd6e4cb6b6dfb5d`.
 - `absa-end-to-end/metrics_test.json` — corrected end-to-end test metrics, same values as `end_to_end_metrics_test.json`; run `ed5a85d958e04fbf9ce9b0f8d92b7f55`.
 - `api/benchmark.json` — FastAPI GPU and CPU latency benchmark (`50` sequential `/analyze` calls, `100`-item `/batch`).
+- `data/label_audit.txt` — label eligibility and split counts from `scripts/label_audit.py`.
 - `ner-comparison/paired_bootstrap.json` — paired review-bootstrap comparison (`1000` resamples, `seed=42`) of transformer NER seeds vs rules baseline.
 - `ner-rules/metrics_test.json` — NER rules-only test metrics; associated run `4733fa0fd9504d87a97e4b35626d5980` (no run ID field in JSON).
 - `ner-rules/metrics_test_pre_label_fix.json` — pre-label-fix NER rules-only test metrics archived before rerun (no run ID field in JSON).

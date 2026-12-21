@@ -85,7 +85,6 @@ Paired bootstrap, DistilBERT vs baseline (seed 42 [UNBACKED: comparison JSONs om
 - models/ner/transformer/seed_<n>/best_model; the API's NER option was not exercised in this run.
 - Dashboard (Phase 4). Streamlit app, five pages (Overview, Aspects, Topics, Try it, Models) built on train+val-only aggregates in data/insights/dashboard/ (sentiment by category 9 rows, monthly trend 1,900 rows, aspect summary 1,254 rows, aspect examples 1,435, topic summary 20, topic examples 100); every Models-page number is read from docs/results/. Verified by Antigravity with Streamlit's test harness against the live API; browser check by the owner pending.
 - API with NER enabled (seed-29 checkpoint, owner's RTX 3050, 30 sequential calls on validation reviews, one run): p50 56.3 ms, p95 93.7 ms; GPU memory 2,336 MiB vs 1,886 MiB without NER. Entities returned included opinion phrases ("great", "Easy to install") as FEATURE, consistent with the annotation-style disagreement between the two passes.
-
 ## 4. Environment
 
 | Item | Value |
