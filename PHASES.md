@@ -113,7 +113,7 @@ Implementation note: DistilBERT and the SemEval ATE/APC models were trained and 
 - [x] Precompute insights: sentiment trends, aspect aggregates, topic stats -> `data/insights/`
 - [x] Streamlit pages: Overview, Aspects, Topics, Try it, Models
 - [x] Wire "Try it" to the API
-- [ ] Dockerfiles for API and dashboard; `docker-compose.yml`
+- [x] Dockerfiles for API and dashboard; `docker-compose.yml`
 - [ ] Integration test: compose up -> health -> sample request
 - [ ] Capture screenshots / short demo GIF
 

@@ -5,10 +5,11 @@ from __future__ import annotations
 import html
 import json
 import os
+import urllib.error
+import urllib.request
 from pathlib import Path
 from typing import Any
 
-import httpx
 import pandas as pd
 import streamlit as st
 
@@ -88,17 +89,25 @@ def call_analyze_api(
 ) -> tuple[dict[str, Any] | None, str | None]:
     """Call POST /analyze and return (payload, error_message)."""
     base = (api_url or os.environ.get("CFIP_API_URL", "http://127.0.0.1:8000")).rstrip("/")
+    payload = json.dumps({"text": text}).encode("utf-8")
+    req = urllib.request.Request(
+        f"{base}/analyze",
+        data=payload,
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
     try:
-        resp = httpx.post(f"{base}/analyze", json={"text": text}, timeout=timeout)
-    except httpx.TimeoutException:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+            return (data if isinstance(data, dict) else None), None
+    except urllib.error.HTTPError as exc:
+        body = exc.read().decode("utf-8", errors="replace")
+        try:
+            err = json.loads(body).get("error", {})
+            return None, f"{err.get('code', 'ERROR')}: {err.get('message', body)}"
+        except Exception:
+            return None, f"API returned HTTP {exc.code}."
+    except TimeoutError:
         return None, f"Request timed out after {timeout:.0f}s while contacting {base}."
-    except httpx.HTTPError:
+    except urllib.error.URLError:
         return None, f"API is unreachable at {base}. Start it with `./tasks.ps1 serve`."
-    if resp.status_code == 200:
-        data = resp.json()
-        return (data if isinstance(data, dict) else None), None
-    try:
-        err = resp.json().get("error", {})
-        return None, f"{err.get('code', 'ERROR')}: {err.get('message', resp.text)}"
-    except Exception:
-        return None, f"API returned HTTP {resp.status_code}."

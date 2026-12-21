@@ -4,6 +4,9 @@ Each JSON file below is present in this directory. Where an artifact does not
 record its own run ID, that absence is stated rather than inferred.
 
 - `README.md` — this manually maintained file index; no model run produced it.
+- `absa-amazon/aspect_cleaning_report.csv` — aspect cleaning summary counts (`data/insights/aspect_cleaning_report.csv`).
+- `absa-amazon/aspect_overrides_report.csv` — aspect normalization overrides summary (`data/insights/aspect_overrides_report.csv`).
+- `absa-amazon/aspect_precision.json` — human-annotated 100-review Amazon aspect precision and Wilson 95% CIs.
 - `absa-apc/metrics_test.json` — APC test metrics; associated run `b389e1150da7402b96a04a6cff109c3b` (saved training run `16c2491feab24349a706901126fe1975`).
 - `absa-apc/metrics_val.json` — APC validation metrics; saved training run `16c2491feab24349a706901126fe1975`.
 - `absa-apc/run_summary.json` — APC training summary; run ID `16c2491feab24349a706901126fe1975`.
@@ -13,6 +16,8 @@ record its own run ID, that absence is stated rather than inferred.
 - `absa-end-to-end/end_to_end_metrics_test.json` — corrected row-scoped end-to-end test metrics; run `ed5a85d958e04fbf9ce9b0f8d92b7f55`.
 - `absa-end-to-end/end_to_end_metrics_test_before_fix.json` — superseded pre-fix end-to-end metrics; run `398bef7029f240b79bd6e4cb6b6dfb5d`.
 - `absa-end-to-end/metrics_test.json` — corrected end-to-end test metrics, same values as `end_to_end_metrics_test.json`; run `ed5a85d958e04fbf9ce9b0f8d92b7f55`.
+- `api/benchmark.json` — FastAPI GPU and CPU latency benchmark (`50` sequential `/analyze` calls, `100`-item `/batch`).
+- `ner-comparison/paired_bootstrap.json` — paired review-bootstrap comparison (`1000` resamples, `seed=42`) of transformer NER seeds vs rules baseline.
 - `ner-rules/metrics_test.json` — NER rules-only test metrics; associated run `4733fa0fd9504d87a97e4b35626d5980` (no run ID field in JSON).
 - `ner-rules/metrics_test_pre_label_fix.json` — pre-label-fix NER rules-only test metrics archived before rerun (no run ID field in JSON).
 - `ner-rules/run_summary.json` — NER rules-only run summary; associated run `4733fa0fd9504d87a97e4b35626d5980` (no run ID field in JSON).
@@ -28,6 +33,7 @@ record its own run ID, that absence is stated rather than inferred.
 - `sentiment-baseline/comparison_distilbert_gold.json` — paired gold comparison; compares baseline and DistilBERT results, but the JSON has no comparison-run ID.
 - `sentiment-baseline/comparison_distilbert_test.json` — paired test comparison; compares baseline and DistilBERT results, but the JSON has no comparison-run ID.
 - `sentiment-baseline/logistic_regression_best_params.json` — selected LogisticRegression C; the JSON has no run ID field.
+- `sentiment-baseline/mlflow_runs.csv` — exported MLflow baseline run records.
 - `sentiment-distilbert/classification_report_gold.json` — DistilBERT gold classification report; training run `62a2a344bbc44bb8955f86185535e991` (local evaluation import `b00ef50600be498eb5510cb3cb8f6e75`).
 - `sentiment-distilbert/classification_report_test.json` — DistilBERT test classification report; training run `62a2a344bbc44bb8955f86185535e991` (local evaluation import `b00ef50600be498eb5510cb3cb8f6e75`).
 - `sentiment-distilbert/classification_report_val.json` — DistilBERT validation classification report; training run `62a2a344bbc44bb8955f86185535e991`.
@@ -37,3 +43,6 @@ record its own run ID, that absence is stated rather than inferred.
 - `sentiment-distilbert/metrics_gold.json` — DistilBERT gold metrics; training run `62a2a344bbc44bb8955f86185535e991` (local evaluation import `b00ef50600be498eb5510cb3cb8f6e75`).
 - `sentiment-distilbert/metrics_test.json` — DistilBERT test metrics; training run `62a2a344bbc44bb8955f86185535e991` (local evaluation import `b00ef50600be498eb5510cb3cb8f6e75`).
 - `sentiment-distilbert/run_summary.json` — DistilBERT training summary; run ID `62a2a344bbc44bb8955f86185535e991`.
+- `topics/topic_grid.csv` — BERTopic `min_topic_size x nr_topics` grid diagnostics (`data/insights/topic_grid.csv`).
+- `topics/topic_metrics.json` — BERTopic run metrics (`sample_size`, `outlier_share_before`, `outlier_share_after`, `topic_diversity`).
+- `topics/topic_review_fit.json` — blind human check counts (`1`/`0`/blank) per topic from `data/insights/topic_review_sample.csv`.

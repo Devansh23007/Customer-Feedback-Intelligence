@@ -1,0 +1,22 @@
+FROM python:3.11-slim
+
+WORKDIR /app
+
+RUN useradd --create-home --shell /bin/bash appuser
+
+COPY pyproject.toml README.md ./
+COPY src ./src
+COPY configs ./configs
+
+# Install CPU-only PyTorch first (satisfies torch==2.15.0 in pyproject.toml)
+# pip install --no-cache-dir torch==2.15.0 --index-url https://download.pytorch.org/whl/cpu
+RUN pip install --no-cache-dir torch==2.15.0 --index-url https://download.pytorch.org/whl/cpu && \
+    pip install --no-cache-dir ".[api]"
+
+ENV CFIP_SERVING_CONFIG=configs/serving_docker.yaml \
+    HF_HUB_OFFLINE=1
+
+USER appuser
+EXPOSE 8000
+
+CMD ["uvicorn", "cfip.serving.app:app", "--host", "0.0.0.0", "--port", "8000"]

@@ -1,0 +1,19 @@
+{
+  "sample_size": 30000,
+  "category_counts": {
+    "Electronics": 10000,
+    "Home_and_Kitchen": 10000,
+    "Beauty_and_Personal_Care": 10000
+  },
+  "topic_count_excluding_outlier": 19,
+  "outlier_share_before": 0.4282,
+  "outlier_share_after": 0.046233333333333335,
+  "outlier_share": 0.046233333333333335,
+  "topic_diversity": 0.8473684210526315,
+  "embedding_cache_path": "data\\insights\\topic_embeddings_37e5ac139af9a729ad11e2bd2c657919b32024a59baba85517913759e7fc5d1c.npz",
+  "embedding_cache_reused": true,
+  "input_ids_hash": "37e5ac139af9a729ad11e2bd2c657919b32024a59baba85517913759e7fc5d1c",
+  "top_word_count": 190,
+  "cv_coherence": null,
+  "wall_time_seconds": 301.15242230001604
+}

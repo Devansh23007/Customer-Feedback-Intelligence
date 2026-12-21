@@ -1,0 +1,17 @@
+data/
+models/
+mlruns/
+mlflow.db
+mlartifacts/
+.venv/
+.venv-ci/
+.git/
+*.zip
+*.tar.gz
+notebooks/
+docs/images/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/

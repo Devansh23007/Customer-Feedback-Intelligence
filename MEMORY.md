@@ -83,6 +83,9 @@ Paired bootstrap, DistilBERT vs baseline (seed 42 [UNBACKED: comparison JSONs om
 - NER paired bootstrap (test, 1,000 review resamples, seed 42; transformer minus rules). Seeds 13/29/42/71/101: +0.024, +0.062, +0.035, +0.026, -0.008; every 95% interval includes zero (about ±0.14). The transformer's advantage over rules-only is not established.
 - API (Phase 3, built). FastAPI service (/analyze, /batch, /health, /models): DistilBERT sentiment, ABSA aspects, optional NER; models load once at startup. Benchmark by Antigravity on the owner's laptop (RTX 3050 6 GB), 50 sequential /analyze calls on validation reviews of varied length, one run: GPU p50 72.7 ms, p95 250 ms; CPU p50 250.7 ms, p95 2,296.8 ms; /batch of 100 reviews on GPU 5.6 s; startup 20.8 s (GPU) and 23.5 s (CPU). PRD target of p95 < 500 ms on CPU not met, met on GPU. Dependent mostly on aspects per review (one APC forward each). NER weights are saved per seed under
 - models/ner/transformer/seed_<n>/best_model; the API's NER option was not exercised in this run.
+- Dashboard (Phase 4). Streamlit app, five pages (Overview, Aspects, Topics, Try it, Models) built on train+val-only aggregates in data/insights/dashboard/ (sentiment by category 9 rows, monthly trend 1,900 rows, aspect summary 1,254 rows, aspect examples 1,435, topic summary 20, topic examples 100); every Models-page number is read from docs/results/. Verified by Antigravity with Streamlit's test harness against the live API; browser check by the owner pending.
+- API with NER enabled (seed-29 checkpoint, owner's RTX 3050, 30 sequential calls on validation reviews, one run): p50 56.3 ms, p95 93.7 ms; GPU memory 2,336 MiB vs 1,886 MiB without NER. Entities returned included opinion phrases ("great", "Easy to install") as FEATURE, consistent with the annotation-style disagreement between the two passes.
+
 ## 4. Environment
 
 | Item | Value |

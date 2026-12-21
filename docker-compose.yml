@@ -1,17 +1,47 @@
 services:
   api:
-    image: cfip-api:placeholder
-    # TODO: Add the API build and command in Phase 3.
+    build:
+      context: .
+      dockerfile: Dockerfile.api
+    image: cfip-api:latest
+    environment:
+      HF_HUB_OFFLINE: "1"
+      CFIP_SERVING_CONFIG: configs/serving_docker.yaml
+    volumes:
+      - ./models:/app/models:ro
     ports:
       - "8000:8000"
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 90s
+
   dashboard:
-    image: cfip-dashboard:placeholder
-    # TODO: Add the dashboard build and command in Phase 4.
+    build:
+      context: .
+      dockerfile: Dockerfile.dashboard
+    image: cfip-dashboard:latest
+    environment:
+      CFIP_API_URL: http://api:8000
+      CFIP_DASHBOARD_DATA_DIR: /app/data/insights/dashboard
+    volumes:
+      - ./data/insights/dashboard:/app/data/insights/dashboard:ro
     ports:
       - "8501:8501"
     depends_on:
-      - api
+      api:
+        condition: service_healthy
+
   mlflow:
+    profiles: ["tracking"]
     image: ghcr.io/mlflow/mlflow:v3.18.0
     working_dir: /mlflow
     volumes:

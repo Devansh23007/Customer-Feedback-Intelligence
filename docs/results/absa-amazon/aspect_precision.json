@@ -1,0 +1,34 @@
+{
+  "sample_size": 100,
+  "definition_of_correct": "Extracted term is a real product aspect AND predicted polarity matches the reviewer.",
+  "results": {
+    "overall": {
+      "successes": 68,
+      "total": 100,
+      "precision": 0.68,
+      "ci_lower": 0.5833738138954762,
+      "ci_upper": 0.7633085267500092
+    },
+    "Beauty_and_Personal_Care": {
+      "successes": 22,
+      "total": 34,
+      "precision": 0.6470588235294118,
+      "ci_lower": 0.47913963119781733,
+      "ci_upper": 0.785120794051205
+    },
+    "Electronics": {
+      "successes": 25,
+      "total": 33,
+      "precision": 0.7575757575757576,
+      "ci_lower": 0.5897538017044264,
+      "ci_upper": 0.8716828662282499
+    },
+    "Home_and_Kitchen": {
+      "successes": 21,
+      "total": 33,
+      "precision": 0.6363636363636364,
+      "ci_lower": 0.466161783022664,
+      "ci_upper": 0.7781282176475764
+    }
+  }
+}

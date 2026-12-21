@@ -1,0 +1,124 @@
+{
+  "criterion": "same complaint theme",
+  "total_sampled": 190,
+  "fit_1": 75,
+  "not_fit_0": 115,
+  "blank": 0,
+  "overall_fit_share": 0.39473684210526316,
+  "per_topic": {
+    "0": {
+      "fit_1": 8,
+      "not_fit_0": 2,
+      "blank": 0,
+      "total": 10
+    },
+    "3": {
+      "fit_1": 5,
+      "not_fit_0": 5,
+      "blank": 0,
+      "total": 10
+    },
+    "1": {
+      "fit_1": 6,
+      "not_fit_0": 4,
+      "blank": 0,
+      "total": 10
+    },
+    "2": {
+      "fit_1": 2,
+      "not_fit_0": 8,
+      "blank": 0,
+      "total": 10
+    },
+    "6": {
+      "fit_1": 6,
+      "not_fit_0": 4,
+      "blank": 0,
+      "total": 10
+    },
+    "5": {
+      "fit_1": 6,
+      "not_fit_0": 4,
+      "blank": 0,
+      "total": 10
+    },
+    "4": {
+      "fit_1": 1,
+      "not_fit_0": 9,
+      "blank": 0,
+      "total": 10
+    },
+    "7": {
+      "fit_1": 3,
+      "not_fit_0": 7,
+      "blank": 0,
+      "total": 10
+    },
+    "8": {
+      "fit_1": 8,
+      "not_fit_0": 2,
+      "blank": 0,
+      "total": 10
+    },
+    "9": {
+      "fit_1": 4,
+      "not_fit_0": 6,
+      "blank": 0,
+      "total": 10
+    },
+    "10": {
+      "fit_1": 5,
+      "not_fit_0": 5,
+      "blank": 0,
+      "total": 10
+    },
+    "12": {
+      "fit_1": 1,
+      "not_fit_0": 9,
+      "blank": 0,
+      "total": 10
+    },
+    "13": {
+      "fit_1": 0,
+      "not_fit_0": 10,
+      "blank": 0,
+      "total": 10
+    },
+    "11": {
+      "fit_1": 5,
+      "not_fit_0": 5,
+      "blank": 0,
+      "total": 10
+    },
+    "14": {
+      "fit_1": 5,
+      "not_fit_0": 5,
+      "blank": 0,
+      "total": 10
+    },
+    "16": {
+      "fit_1": 2,
+      "not_fit_0": 8,
+      "blank": 0,
+      "total": 10
+    },
+    "15": {
+      "fit_1": 2,
+      "not_fit_0": 8,
+      "blank": 0,
+      "total": 10
+    },
+    "17": {
+      "fit_1": 3,
+      "not_fit_0": 7,
+      "blank": 0,
+      "total": 10
+    },
+    "18": {
+      "fit_1": 3,
+      "not_fit_0": 7,
+      "blank": 0,
+      "total": 10
+    }
+  }
+}

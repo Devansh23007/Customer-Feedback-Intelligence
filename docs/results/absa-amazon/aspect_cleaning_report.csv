@@ -1,0 +1,5 @@
+drop_reason,mentions_dropped
+pure_number,241
+no_alphabetic_character,20
+fewer_than_two_letters,125
+stopwords_only,852
