@@ -32,3 +32,18 @@ distilbert_lean.zip
 cfip-transformer.zip
 *.zip
 *.tar.gz
+
+# Local-only planning/agent docs and one-off scripts (kept on disk, excluded from GitHub)
+AGENTS.md
+RULES.md
+MEMORY.md
+PHASES.md
+PRD.md
+DESIGN.md
+ARCHITECTURE.md
+.agents/
+scripts/brand_review.py
+scripts/fix_spans.py
+scripts/inspect_aspects.py
+scripts/ner_overfit_check.py
+scripts/spotcheck_aspects.py
