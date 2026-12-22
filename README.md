@@ -10,7 +10,7 @@ NLP platform that turns customer reviews into sentiment, aspect-based opinions, 
 - **Aspect-Based Sentiment Analysis (ABSA):** Two-stage BERT pipeline — Aspect Term Extraction (ATE) followed by Aspect Polarity Classification (APC) — plus cosine-clustered aspect normalization and complaint aggregation (`aspect_summary.parquet`).
 - **Named Entity Recognition (NER, exploratory):** Extracts `PRODUCT`, `BRAND`, and `FEATURE` spans using weak-rule heuristics, 5-seed spaCy NER, and 5-seed `bert-base-uncased` token classification (optional in the API, disabled by default).
 - **Topic Modeling (exploratory):** Fits seeded UMAP + HDBSCAN + BERTopic (`all-MiniLM-L6-v2`) with `CountVectorizer` c-TF-IDF and embedding outlier reduction on negative TRAIN/VAL reviews.
-- **Serving & Dashboard:** FastAPI `/analyze`, `/batch`, `/health`, `/models` endpoints (threadpool inference under `torch.inference_mode()`) paired with a 5-page Streamlit dashboard (`Overview`, `Aspects`, `Topics`, `Try it`, `Models`).
+- **Serving & Dashboard:** FastAPI `/analyze`, `/batch`, `/health`, `/models` endpoints (threadpool inference under `torch.inference_mode()`) paired with a 5-page Streamlit dashboard (`Overview`, `Aspects`, `Topics`, `Try it`, `Models`) featuring top navigation and a dark/light theme toggle.
 
 ---
 
@@ -137,6 +137,8 @@ Paired review-bootstrap (`1000` resamples, `seed=42`, transformer minus rules) a
 ./tasks.ps1 test
 ```
 
+*Cross-platform equivalents:* `make setup | data | serve | dashboard | lint | test`.
+
 ### Docker
 
 `docker compose up -d --build` builds an API image and a dashboard image (CPU-only PyTorch; models and dashboard data are mounted read-only from the host, not baked in). Smoke test by the author on 2026-12-21 with `scripts/docker_smoke.ps1` (Windows, Docker Desktop): the API became healthy after 16.6 s, `/analyze` returned sentiment and aspects (the first request took 6.2 s on CPU, a cold start), and the dashboard returned HTTP 200. Image sizes: API 624 MB content (2.87 GB on disk), dashboard 351 MB (1.6 GB on disk). The script does not check dashboard pages inside the container. Single run, one machine.
@@ -164,11 +166,23 @@ Paired review-bootstrap (`1000` resamples, `seed=42`, transformer minus rules) a
 
 ## Screenshots
 
-- Overview: `docs/images/dashboard_overview.png` *(placeholder — owner to add)*
-- Aspects: `docs/images/dashboard_aspects.png` *(placeholder — owner to add)*
-- Topics: `docs/images/dashboard_topics.png` *(placeholder — owner to add)*
-- Try it: `docs/images/dashboard_try_it.png` *(placeholder — owner to add)*
-- Models: `docs/images/dashboard_models.png` *(placeholder — owner to add)*
+### Overview
+![Overview (Part 1)](docs/images/Overview1.png)
+![Overview (Part 2)](docs/images/Overview2.png)
+
+### Aspects
+![Aspects (Part 1)](docs/images/Aspects1.png)
+![Aspects (Part 2)](docs/images/Aspects2.png)
+
+### Topics
+![Topics (Part 1)](docs/images/Topics.png)
+![Topics (Part 2)](docs/images/Topics2.png)
+
+### Try it
+![Try it](docs/images/Try_it.png)
+
+### Models & Evaluation
+![Models & Evaluation](docs/images/Models&Evaluation.png)
 
 ---
 
