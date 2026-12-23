@@ -201,4 +201,4 @@ tests/         # Unit, contract, API, Docker config, and AppTest suites
 
 ## License
 
-License: to be decided by the owner.
+Codebase: MIT License (see [LICENSE](LICENSE)). External datasets and pretrained model weights remain subject to their respective upstream licenses.
