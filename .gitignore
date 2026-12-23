@@ -47,3 +47,4 @@ scripts/fix_spans.py
 scripts/inspect_aspects.py
 scripts/ner_overfit_check.py
 scripts/spotcheck_aspects.py
+PROJECT_SNAPSHOT.md
